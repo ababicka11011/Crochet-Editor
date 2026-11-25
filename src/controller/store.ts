@@ -3,7 +3,7 @@ import type { Getter, Setter } from 'jotai';
 import { type Layout, ENGINES, DEFAULT_ENGINE_ID } from '../contracts/Layout';
 import type { Pattern, StitchType } from '../model';
 import type { Result } from '../contracts/Result.ts';
-import { layoutFromPositions } from '../layout/layoutUtils';
+import { layoutFromPositions, placeNewStitches } from '../layout/layoutUtils';
 import { emptyLayout, withPlacement } from '../layout/layoutUtils';
 import { addEdge, addVertex, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
 import { parseProject } from '../persist/projectFile';
@@ -68,13 +68,20 @@ export const setAutoLayoutAtom = atom(null, (get, set, on: boolean) => {
   maybeRelayout(get, set);
 });
 
-export const addVertexAtom = atom(null, (get, set, pos: { x: number; y: number }) => {
+export const addVertexAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
   const h = get(historyAtom);
   const r = addVertex(h.present.pattern, get(selectedTypeAtom));
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
   const id = r.value.cursor;
   if (!id) return;
-  const layout = withPlacement(h.present.layout, id, pos);
+  let layout: Layout;
+  if (pos) {
+    layout = withPlacement(h.present.layout, id, pos);
+  } else {
+    const res = placeNewStitches(h.present.pattern, h.present.layout, [id]);
+    if (!res.ok) return void set(statusAtom, { kind: 'error', text: res.error });
+    layout = res.layout;
+  }
   set(historyAtom, push(h, { pattern: r.value, layout }));
   set(dirtyAtom, true);
   set(statusAtom, { kind: 'ok', text: 'Dodano wierzchołek i krawędź previous.' });

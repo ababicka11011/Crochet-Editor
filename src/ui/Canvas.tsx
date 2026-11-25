@@ -189,6 +189,11 @@ export function Canvas() {
                     setMouse(null);
                   }
                 }}
+                onDoubleClick={() => {
+                  console.log("double click on vertex");
+                  addVertex();
+                  addEdge({ from: pattern.cursor!, to: s.id });
+                }}
               >
                 <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}`}</title>
                 {pattern.cursor === s.id && (
