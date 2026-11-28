@@ -92,10 +92,10 @@ function d3Layout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
         .force('charge', forceManyBody<Node>())
         .stop();                          // bez automatycznego uruchamiania
 
-    // const ticks = Math.ceil(
-    //     Math.log(simulation.alphaMin()) / Math.log(1 - simulation.alphaDecay()),
-    // );                                  // liczba kroków do wygaszenia (domyślnie ok. 300)
-    simulation.tick(options?.maxIter ?? 1000);
+    const ticks = Math.ceil(
+        Math.log(simulation.alphaMin()) / Math.log(1 - simulation.alphaDecay()),
+    );                                  // liczba kroków do wygaszenia (domyślnie ok. 300)
+    simulation.tick(options?.maxIter ?? ticks);
 
     const placements: Record<StitchId, StitchPlacement> = {};
     for (const n of nodes) {
