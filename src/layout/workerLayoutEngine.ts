@@ -11,6 +11,7 @@ export interface LayoutRequest {
 export interface LayoutResponse {
   requestId: number;
   result: LayoutResult;
+  computeMs: number;
 }
 
 /**
@@ -18,36 +19,26 @@ export interface LayoutResponse {
  * używa go tak samo jak silnika wywoływanego bezpośrednio.
  * Worker jest tworzony przy pierwszym wywołaniu i odtwarzany po błędzie lub przerwaniu.
  */
-export class WorkerLayoutEngine implements LayoutEngine {
-  readonly id: string;
-  readonly name: string;
-  private readonly cancelPrevious: boolean;
-
+class LayoutWorkerClient {
   private worker: Worker | null = null;
   private nextRequestId = 0;
   private pending = new Map<number, (r: LayoutResult) => void>();
+  private t0 = 0;
 
-  /**
-   * @param id   id silnika z rejestru ENGINES - po nim worker wybiera implementację
-   * @param cancelPrevious  nowe żądanie przerywa trwające obliczenia (terminate + nowy worker)
-   */
-  constructor(id: string, name: string, cancelPrevious = true) {
-    this.id = id;
-    this.name = name;
-    this.cancelPrevious = cancelPrevious;
+  /** Tworzy worker zawczasu, żeby pierwsze obliczenie nie płaciło za wczytanie modułów. */
+  warmUp(): void {
+    this.ensureWorker();
   }
 
-  computeLayout(pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
-    if (this.cancelPrevious && this.pending.size > 0) {
-      this.restart('Obliczenia przerwane przez nowsze żądanie.');
-    }
+  compute(engineId: string, pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
     const worker = this.ensureWorker();
     const requestId = this.nextRequestId++;
 
     return new Promise((resolve) => {
       this.pending.set(requestId, resolve);
       try {
-        const msg: LayoutRequest = { requestId, engineId: this.id, pattern, options };
+        const msg: LayoutRequest = { requestId, engineId, pattern, options };
+        this.t0 = performance.now();
         worker.postMessage(msg);
       } catch (e) {
         // DataCloneError - w danych jest coś, czego nie da się skopiować do workera
@@ -55,11 +46,6 @@ export class WorkerLayoutEngine implements LayoutEngine {
         resolve({ ok: false, error: `Nie udało się wysłać danych do workera: ${String(e)}` });
       }
     });
-  }
-
-  /** Zamyka worker (np. przy zmianie silnika). Oczekujące żądania kończą się błędem. */
-  dispose(): void {
-    this.restart('Silnik został zamknięty.');
   }
 
   private ensureWorker(): Worker {
@@ -72,6 +58,8 @@ export class WorkerLayoutEngine implements LayoutEngine {
       if (!resolve) return;               // odpowiedź na przerwane żądanie
       this.pending.delete(ev.data.requestId);
       resolve(ev.data.result);
+      const total = performance.now() - this.t0;
+      console.log(`całość ${total.toFixed(1)} ms, liczenie ${ev.data.computeMs.toFixed(1)} ms, narzut ${(total - ev.data.computeMs).toFixed(1)} ms`);
     };
     w.onerror = (ev) => {
       ev.preventDefault();                // nie wypisuj drugi raz w konsoli
@@ -89,5 +77,23 @@ export class WorkerLayoutEngine implements LayoutEngine {
     this.worker = null;
     for (const resolve of this.pending.values()) resolve({ ok: false, error: reason });
     this.pending.clear();
+  }
+}
+
+/** Wspólna instancja dla całej aplikacji. */
+export const layoutWorker = new LayoutWorkerClient();
+
+/** Silnik układu liczący we wspólnym workerze. Obiekt jest lekki - tylko id i nazwa. */
+export class WorkerLayoutEngine implements LayoutEngine {
+  readonly id: string;
+  readonly name: string;
+
+  constructor(id: string, name: string) {
+    this.id = id;
+    this.name = name;
+  }
+
+  computeLayout(pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
+    return layoutWorker.compute(this.id, pattern, options);
   }
 }

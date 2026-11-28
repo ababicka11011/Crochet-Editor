@@ -63,7 +63,6 @@ export const engineAtom = atom((get) => {
 /** Zmiana silnika: zamyka worker poprzedniego i przelicza układ nowym. */
 export const selectEngineAtom = atom(null, (get, set, id: string) => {
   if (id === get(engineIdAtom)) return;
-  get(engineAtom).dispose();
   set(engineIdAtom, id);
   set(relayoutAtom);
 });

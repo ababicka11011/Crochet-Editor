@@ -19,7 +19,7 @@ export function Palette() {
   const cursor = pattern.cursor ? pattern.stitches[pattern.cursor] : undefined;
   const hint = TOOLS.find((t) => t.id === tool)?.hint;
   const engines = useAtomValue(engineListAtom);
-  const [engineId, setEngineId] = useAtom(engineIdAtom);
+  const [engineId, _] = useAtom(engineIdAtom);
   const selectEngine = useSetAtom(selectEngineAtom);
 
   return (
@@ -84,7 +84,6 @@ export function Palette() {
         <select
           value={engineId}
           onChange={(e) => {
-            // setEngineId(e.target.value);
             selectEngine(e.target.value);
           }}
           className="w-full appearance-none rounded-sm border border-neutral-400 bg-white py-1 pr-7 pl-2.5 text-sm

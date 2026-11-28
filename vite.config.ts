@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://vite.dev/config/
 // '/' is for local run/testing and '/Crochet-Editor/' is for Github Pages build
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isPreview }) => ({
   plugins: [react(), tailwindcss()],
-  base: command === 'build' ? '/Crochet-Editor/' : '/'
+  base: command === 'build' || isPreview ? '/Crochet-Editor/' : '/'
 }))
