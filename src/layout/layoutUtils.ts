@@ -108,7 +108,7 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         var n: Vec = upFromRotation(parentRotation);
 
         // const stitchGeometry = stitchGeometryMap[type];
-        const newPos = add(parentPos, scale(n, stitchGeometry.baseHeight));
+        const newPos = add(parentPos, scale(n, stitchGeometry.baseHeight * EDGE_LEN));
 
         // if several stitches are sharing the same parent, adjust the position of the new stitch accordingly
         const siblings = siblingsOf(pattern, id, parents[0]);

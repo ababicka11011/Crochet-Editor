@@ -90,7 +90,7 @@ export const setAutoLayoutAtom = atom(null, (get, set, on: boolean) => {
   maybeRelayout(get, set);
 });
 
-export const addVertexAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
+export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
   const h = get(historyAtom);
   const r = addVertex(h.present.pattern, get(selectedTypeAtom));
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
@@ -107,6 +107,25 @@ export const addVertexAtom = atom(null, (get, set, pos?: { x: number; y: number 
   set(historyAtom, push(h, { pattern: r.value, layout }));
   set(dirtyAtom, true);
   set(statusAtom, { kind: 'ok', text: 'Dodano wierzchołek i krawędź previous.' });
+  maybeRelayout(get, set);
+});
+
+/** Dodaje oczko wybranego typu wbite w `targetId` - jedna zmiana w historii. */
+export const addStitchIntoAtom = atom(null, (get, set, targetId: string) => {
+  const h = get(historyAtom);
+  const r1 = addVertex(h.present.pattern, get(selectedTypeAtom));
+  if (!r1.ok) return void set(statusAtom, { kind: 'error', text: r1.error });
+  const newId = r1.value.cursor!;
+
+  const r2 = addEdge(r1.value, 'insertion', newId, targetId);
+  if (!r2.ok) return void set(statusAtom, { kind: 'error', text: r2.error });
+
+  const placed = placeNewStitches(r2.value, h.present.layout, [newId]);
+  if (!placed.ok) return void set(statusAtom, { kind: 'error', text: placed.error });
+
+  set(historyAtom, push(h, { pattern: r2.value, layout: placed.layout }));
+  set(dirtyAtom, true);
+  set(statusAtom, { kind: 'ok', text: 'Dodano oczko wbite w wskazane oczko.' });
   maybeRelayout(get, set);
 });
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as RPointerEvent } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
-  addEdgeAtom, addVertexAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, toolAtom,
+  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, toolAtom,
 } from '../controller/store';
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { layerColor } from '../model/stitchCatalog';
@@ -16,7 +16,8 @@ export function Canvas() {
   const pattern = useAtomValue(patternAtom);
   const layout = useAtomValue(layoutAtom);
   const tool = useAtomValue(toolAtom);
-  const addVertex = useSetAtom(addVertexAtom);
+  const addStitch = useSetAtom(addStitchAtom);
+  const addStitchInto = useSetAtom(addStitchIntoAtom);
   const addEdge = useSetAtom(addEdgeAtom);
   const move = useSetAtom(moveNodeAtom);
   const endMove = useSetAtom(endMoveAtom);
@@ -89,7 +90,7 @@ export function Canvas() {
     if (p && !p.moved) {
       if (tool === 'vertex') {
         const w = toWorld(e.clientX, e.clientY);
-        addVertex({ x: w.x, y: w.y });
+        addStitch({ x: w.x, y: w.y });
       } else {
         setPending(null);
       }
@@ -189,10 +190,10 @@ export function Canvas() {
                     setMouse(null);
                   }
                 }}
-                onDoubleClick={() => {
-                  console.log("double click on vertex");
-                  addVertex();
-                  addEdge({ from: pattern.cursor!, to: s.id });
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  setPending(null);
+                  addStitchInto(s.id);
                 }}
               >
                 <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}`}</title>
