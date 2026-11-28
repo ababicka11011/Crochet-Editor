@@ -37,6 +37,12 @@ export type LayoutResult =
   | { ok: true; layout: Layout; diagnostics?: LayoutDiagnostics }
   | { ok: false; error: string };
 
+export interface CalculateLayoutRequest {
+  engine: LayoutEngine,
+  pattern: Pattern,
+  options?: LayoutOptions
+}
+
 /** Kontrakt modułu algorytmicznego. */
 export interface LayoutEngine {
   id: string;

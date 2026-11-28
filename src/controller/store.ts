@@ -7,6 +7,7 @@ import { layoutFromPositions } from '../layout/layoutUtils';
 import { emptyLayout, withPlacement } from '../layout/layoutUtils';
 import { addEdge, addVertex, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
 import { parseProject } from '../persist/projectFile';
+import { WorkerLayoutEngine } from '../layout/workerLayoutEngine.ts';
 
 export type Tool = 'vertex' | 'insertion' | 'slip-stitch';
 
@@ -40,10 +41,32 @@ export const statusAtom = atom<{ kind: 'ok' | 'busy' | 'error'; text: string }>(
 export const dirtyAtom = atom(false);
 export const autoLayoutAtom = atom(false);
 export const engineIdAtom = atom(DEFAULT_ENGINE_ID);
-export const engineAtom = atom((get) => ENGINES.find((e) => e.id === get(engineIdAtom)) ?? ENGINES[0]);
+// export const engineAtom = atom((get) => ENGINES.find((e) => e.id === get(engineIdAtom)) ?? ENGINES[0]);
 export const engineListAtom = atom<readonly EngineInfo[]>(
   ENGINES.map(({ id, name }) => ({ id, name })),
 );
+
+const engineCache = new Map<string, WorkerLayoutEngine>();
+
+/** Aktualny silnik układu. */
+export const engineAtom = atom((get) => {
+  const id = get(engineIdAtom);
+  let engine = engineCache.get(id);
+  if (!engine) {
+    const meta = ENGINES.find((e) => e.id === id) ?? ENGINES[0]!;
+    engine = new WorkerLayoutEngine(meta.id, meta.name);
+    engineCache.set(meta.id, engine);
+  }
+  return engine;
+});
+
+/** Zmiana silnika: zamyka worker poprzedniego i przelicza układ nowym. */
+export const selectEngineAtom = atom(null, (get, set, id: string) => {
+  if (id === get(engineIdAtom)) return;
+  get(engineAtom).dispose();
+  set(engineIdAtom, id);
+  set(relayoutAtom);
+});
 
 const push = (h: History, next: Snapshot): History => ({
   past: [...h.past, h.present], present: next, future: [],
