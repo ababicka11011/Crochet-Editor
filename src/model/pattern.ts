@@ -1,6 +1,7 @@
 import type { Stitch, StitchId, StitchType, Edge, Pattern } from '../model';
 import type { Result } from '../contracts/Result.ts';
 import { CATALOG } from './stitchCatalog.ts';
+import { previousOf } from './patternQueries.ts';
 
 function ok<T>(value: T): Result<T> {
   return { ok: true, value };
@@ -48,15 +49,19 @@ export function addEdge(
   const b = p.stitches[to];
   if (!a || !b) return err('Nie znaleziono wierzchołka.');
   if (from === to) return err('Krawędź musi łączyć dwa różne wierzchołki.');
-  if (p.edges.some((e) => e.kind === kind && e.from === from && e.to === to)) {
-    return err('Taka krawędź już istnieje.');
-  }
+  // if (p.edges.some((e) => e.kind === kind && e.from === from && e.to === to)) {
+  //   return err('Taka krawędź już istnieje.');
+  // }
   if (kind === 'insertion') {
     if (!CATALOG[a.type].canInsert) {
       return err(`${CATALOG[a.type].label} nie jest wbijany w inne punkty.`);
     }
     if (b.order > a.order) {
       return err('Można wbić tylko w punkt utworzony wcześniej (wzór musi dać się wyszydełkować).');
+    }
+    const prev = previousOf(p, from);
+    if (prev === to) {
+      return err('Nie można wbić w poprzednie oczko.');
     }
     return ok({ ...p, edges: [...p.edges, { kind, from, to, insertion: 'both-loops' }] });
   }

@@ -43,6 +43,16 @@ export function Canvas() {
 
   const offsets = useMemo(() => edgeOffsets(pattern.edges), [pattern.edges]);
 
+  const edgeKeys = useMemo(() => {
+    const seen = new Map<string, number>();
+    return pattern.edges.map((e) => {
+      const base = `${e.kind}-${e.from}-${e.to}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      return n === 0 ? base : `${base}-${n}`;
+    });
+  }, [pattern.edges]);
+
   const toWorld = (cx: number, cy: number) => {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: (cx - r.left - view.x) / view.zoom, y: (cy - r.top - view.y) / view.zoom };
@@ -139,7 +149,7 @@ export function Canvas() {
             const g = edgePath(a, b, offsets[i] ?? 0);
             if (!g) return null;
             return (
-              <g key={`${e.kind}-${e.from}-${e.to}`}>
+              <g key={edgeKeys[i]}>
                 <path
                   d={g.d}
                   strokeWidth={1.5}

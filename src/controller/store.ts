@@ -165,24 +165,24 @@ export const endMoveAtom = atom(null, (get, set) => {
   set(dirtyAtom, true);
 });
 
-const mutate = (fn: (p: Pattern) => Result<Pattern>) =>
+const mutate = (fn: (p: Pattern) => Result<Pattern>, message: string) =>
   atom(null, (get, set) => {
     const h = get(historyAtom);
     const r = fn(h.present.pattern);
     if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
     set(historyAtom, push(h, { pattern: r.value, layout: h.present.layout }));
     set(dirtyAtom, true);
-    set(statusAtom, { kind: 'ok', text: 'Gotowe.' });
+    set(statusAtom, { kind: 'ok', text: message });
     maybeRelayout(get, set);
   });
 
-export const removeLastAtom = mutate(removeLastStitch);
-export const newLayerAtom = mutate(startNewLayer);
+export const removeLastAtom = mutate(removeLastStitch, 'Usunięto ostatnie oczko.');
+export const newLayerAtom = mutate(startNewLayer, 'Utworzono nową warstwę.');
 
 export const newPatternAtom = atom(null, (get, set) => {
   set(historyAtom, push(get(historyAtom), { pattern: emptyPattern(), layout: emptyLayout() }));
   set(dirtyAtom, false);
-  set(statusAtom, { kind: 'ok', text: 'Nowy wzór.' });
+  set(statusAtom, { kind: 'ok', text: 'Utworzono nowy wzór.' });
 });
 
 export const loadProjectAtom = atom(null, (get, set, text: string) => {
