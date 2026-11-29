@@ -58,3 +58,6 @@ playground/glob-import/root/follow-symlinks/linked/my-lib
 *.out
 *.synctex.gz
 *.toc
+
+test-results/
+playwright-report/

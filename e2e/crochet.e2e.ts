@@ -1,0 +1,238 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// ---- pomocniki ------------------------------------------------------------
+
+const canvas = (page: Page) => page.locator('main svg');
+const nodes = (page: Page) => canvas(page).locator('g:has(> title)');
+const edges = (page: Page, kind: string) =>
+  canvas(page).locator(`path[marker-end="url(#arr-${kind})"]`);
+const footer = (page: Page) => page.locator('footer');
+
+/** Klik w puste miejsce płótna (współrzędne względem płótna) = dodanie wierzchołka. */
+const addAt = (page: Page, x: number, y: number) => canvas(page).click({ position: { x, y } });
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const pickType = (page: Page, label: string) => page.getByText(label, { exact: true }).click();
+
+async function centre(l: Locator) {
+  const b = await l.boundingBox();
+  if (!b) throw new Error('Element nie jest widoczny');
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+/** Przeciągnięcie myszą od środka jednego elementu do środka drugiego. */
+async function dragBetween(page: Page, from: Locator, to: Locator) {
+  const a = await centre(from);
+  const b = await centre(to);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  await page.mouse.up();
+}
+
+const distance = async (a: Locator, b: Locator) => {
+  const p = await centre(a);
+  const q = await centre(b);
+  return Math.hypot(p.x - q.x, p.y - q.y);
+};
+
+test.beforeEach(async ({ page }) => {
+  page.on('dialog', (d) => d.accept());
+  await page.goto('/');
+});
+
+// ---- testy ----------------------------------------------------------------
+
+test('aplikacja się ładuje i pokazuje panel oraz pusty graf', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Tryb' })).toBeVisible();
+  await expect(nodes(page)).toHaveCount(0);
+  await expect(footer(page)).toHaveText('Kliknij w puste miejsce, aby dodać pierwszy wierzchołek.');
+});
+
+test('dodawanie wierzchołków tworzy krawędzie previous', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await addAt(page, 300, 150);
+  await addAt(page, 450, 150);
+  await expect(nodes(page)).toHaveCount(3);
+  await expect(edges(page, 'previous')).toHaveCount(2);
+  await expect(footer(page)).toHaveText('Dodano wierzchołek i krawędź previous.');
+});
+
+test('pierwszy wierzchołek typu „słupek” jest odrzucony z komunikatem', async ({ page }) => {
+  await pickType(page, 'Słupek');
+  await addAt(page, 200, 200);
+  await expect(nodes(page)).toHaveCount(0);
+  await expect(footer(page)).toHaveText('Wzór zaczyna się od łańcuszka (ch) lub magicznego kółka (mr).');
+});
+
+test('insert: przeciągnięcie od oczka do punktu wbicia', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await addAt(page, 300, 150);
+  await pickType(page, 'Półsłupek');
+  await addAt(page, 225, 300);
+  await press(page, 'Krawędź: insert');
+  await dragBetween(page, nodes(page).nth(2), nodes(page).nth(0));
+  await expect(edges(page, 'insertion')).toHaveCount(1);
+  await expect(footer(page)).toHaveText('Dodano krawędź insert.');
+});
+
+test('insert: niedozwolone wbicie łańcuszka daje komunikat', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await addAt(page, 300, 150);
+  await press(page, 'Krawędź: insert');
+  await dragBetween(page, nodes(page).nth(1), nodes(page).nth(0));
+  await expect(edges(page, 'insertion')).toHaveCount(0);
+  await expect(footer(page)).toContainText('nie jest wbijane');
+});
+
+test('slip stitch przenosi bieżący wierzchołek', async ({ page }) => {
+  for (const x of [150, 300, 450]) await addAt(page, x, 150);
+  const current = page.locator('dt', { hasText: 'Bieżący' }).locator('xpath=following-sibling::dd[1]');
+  await expect(current).toHaveText('ch #3');
+  await press(page, 'Krawędź: slip stitch');
+  await dragBetween(page, nodes(page).nth(2), nodes(page).nth(0));
+  await expect(edges(page, 'slip-stitch')).toHaveCount(1);
+  await expect(current).toHaveText('ch #1');
+});
+
+test('otwór i krawędzie surrounding', async ({ page }) => {
+  for (const x of [150, 300, 450]) await addAt(page, x, 150);
+  await pickType(page, 'Otwór');
+  await addAt(page, 300, 320);
+  await expect(canvas(page).getByText('h', { exact: true })).toBeVisible();
+  // otwór nie zmienia bieżącego wierzchołka
+  const current = page.locator('dt', { hasText: 'Bieżący' }).locator('xpath=following-sibling::dd[1]');
+  await expect(current).toHaveText('ch #3');
+
+  await press(page, 'Krawędź: surrounding');
+  for (const i of [0, 1, 2]) await dragBetween(page, nodes(page).nth(3), nodes(page).nth(i));
+  await expect(edges(page, 'surrounding')).toHaveCount(3);
+  await expect(edges(page, 'previous')).toHaveCount(2); // otwór nie ma previous
+});
+
+test('cofnij i ponów: przyciski i skróty klawiszowe', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await addAt(page, 300, 150);
+  await press(page, 'Cofnij');
+  await expect(nodes(page)).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(nodes(page)).toHaveCount(0);
+  await page.keyboard.press('Control+y');
+  await expect(nodes(page)).toHaveCount(1);
+  await press(page, 'Ponów');
+  await expect(nodes(page)).toHaveCount(2);
+});
+
+test('przeciąganie przesuwa wierzchołek, a cofnięcie przywraca pozycję', async ({ page }) => {
+  await addAt(page, 200, 200);
+  const node = nodes(page).first();
+  const before = await centre(node);
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 50, before.y + 25, { steps: 4 });
+  await page.mouse.move(before.x + 100, before.y + 50, { steps: 4 });
+  await page.mouse.up();
+
+  await expect.poll(async () => Math.abs((await centre(node)).x - before.x - 100)).toBeLessThan(2);
+  await expect.poll(async () => Math.abs((await centre(node)).y - before.y - 50)).toBeLessThan(2);
+  await expect(nodes(page)).toHaveCount(1); // przeciągnięcie nie dodało wierzchołka
+
+  await press(page, 'Cofnij');
+  await expect.poll(async () => Math.abs((await centre(node)).x - before.x)).toBeLessThan(2);
+});
+
+test('przeciągnięcie tła przesuwa widok i nie dodaje wierzchołka', async ({ page }) => {
+  await addAt(page, 200, 200);
+  const node = nodes(page).first();
+  const before = await centre(node);
+  const box = await canvas(page).boundingBox();
+  if (!box) throw new Error('brak płótna');
+  await page.mouse.move(box.x + 600, box.y + 400);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 650, box.y + 400, { steps: 4 });
+  await page.mouse.move(box.x + 700, box.y + 400, { steps: 4 });
+  await page.mouse.up();
+
+  await expect.poll(async () => Math.abs((await centre(node)).x - before.x - 100)).toBeLessThan(2);
+  await expect(nodes(page)).toHaveCount(1);
+});
+
+test('przybliżanie kółkiem myszy i przyciskami', async ({ page }) => {
+  await expect(page.getByText('100%')).toBeVisible();
+  await canvas(page).hover();
+  await page.mouse.wheel(0, -100);
+  await expect(page.getByText('110%')).toBeVisible();
+  await page.getByRole('button', { name: 'Przybliż' }).click();
+  await expect(page.getByText('110%')).toHaveCount(0);
+});
+
+test('zapis i ponowne wczytanie projektu zachowuje wzór i pozycje (NFR-R1)', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await addAt(page, 300, 220);
+  const before = await centre(nodes(page).nth(1));
+
+  const dir = await mkdtemp(join(tmpdir(), 'crochet-'));
+  const file = join(dir, 'wzor.json');
+  const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Zapisz')]);
+  await download.saveAs(file);
+  const saved = JSON.parse(await readFile(file, 'utf8'));
+  expect(saved.version).toBe('1.1');
+  expect(saved.pattern.stitches).toHaveLength(2);
+
+  await press(page, 'Nowy');
+  await expect(nodes(page)).toHaveCount(0);
+
+  await page.locator('input[type=file]').setInputFiles(file);
+  await expect(nodes(page)).toHaveCount(2);
+  await expect(footer(page)).toHaveText('Wczytano projekt.');
+  const after = await centre(nodes(page).nth(1));
+  expect(Math.abs(after.x - before.x)).toBeLessThan(1);
+  expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+});
+
+test('niepoprawny plik projektu nie zmienia wzoru i nie powoduje awarii (NFR-R2)', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'zly.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{ zepsuty'),
+  });
+  await expect(footer(page)).toHaveText('Plik nie jest poprawnym JSON-em.');
+  await expect(nodes(page)).toHaveCount(1);
+});
+
+test('eksport SVG pobiera plik z całym grafem', async ({ page }) => {
+  await addAt(page, 150, 150);
+  await addAt(page, 300, 150);
+  const dir = await mkdtemp(join(tmpdir(), 'crochet-'));
+  const file = join(dir, 'graf.svg');
+  const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Eksportuj SVG')]);
+  expect(download.suggestedFilename()).toBe('graf.svg');
+  await download.saveAs(file);
+  const svg = await readFile(file, 'utf8');
+  expect(svg.startsWith('<svg')).toBe(true);
+  expect((svg.match(/<circle/g) ?? []).length).toBe(2);
+});
+
+test('automatyczne przeliczanie układu po każdej zmianie', async ({ page }) => {
+  await page.getByLabel('Przeliczaj po każdej zmianie').check();
+  await addAt(page, 200, 200);
+  await addAt(page, 240, 200); // kliknięto w odległości 40 px
+  const a = nodes(page).nth(0);
+  const b = nodes(page).nth(1);
+  // odległość docelowa to 50 jednostek (przybliżenie 100%)
+  await expect.poll(() => distance(a, b)).toBeGreaterThan(48);
+  await expect.poll(() => distance(a, b)).toBeLessThan(52);
+});
+
+test('ręczne „Rozmieść automatycznie” przelicza układ', async ({ page }) => {
+  await addAt(page, 200, 200);
+  await addAt(page, 240, 200);
+  await press(page, 'Rozmieść automatycznie');
+  await expect(footer(page)).toHaveText('Układ przeliczony.');
+  await expect.poll(() => distance(nodes(page).nth(0), nodes(page).nth(1))).toBeGreaterThan(48);
+});
