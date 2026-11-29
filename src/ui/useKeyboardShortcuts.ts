@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSetAtom } from 'jotai';
-import { redoAtom, selectedTypeAtom, toolAtom, undoAtom, newLayerAtom, recomputeLayoutAtom, removeLastAtom } from '../controller/store';
+import { redoAtom, selectedTypeAtom, toolAtom, undoAtom, newLayerAtom, recomputeLayoutAtom, removeLastAtom, showDeformationsAtom } from '../controller/store';
 import type { Tool } from '../controller/store';
 import { PALETTE_TYPES } from '../model/stitchCatalog';
 
@@ -17,6 +17,7 @@ export function useKeyboardShortcuts() {
   const newLayer = useSetAtom(newLayerAtom);
   const recompute = useSetAtom(recomputeLayoutAtom);
   const removeLast = useSetAtom(removeLastAtom);
+  const setShowDeformations = useSetAtom(showDeformationsAtom);
   const undo = useSetAtom(undoAtom);
   const redo = useSetAtom(redoAtom);
 
@@ -43,6 +44,7 @@ export function useKeyboardShortcuts() {
       }
 
       if (key === 'r') { e.preventDefault(); void recompute(); return; }
+      if (key === 'd') { e.preventDefault(); setShowDeformations((v) => !v); return; }
       if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); removeLast(); return; }
       if (e.key === 'Enter') { e.preventDefault(); newLayer(); return; }
 
@@ -55,5 +57,5 @@ export function useKeyboardShortcuts() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setTool, setType, undo, redo]);
+  }, [setTool, setType, undo, redo, recompute, removeLast, newLayer, setShowDeformations]);
 }

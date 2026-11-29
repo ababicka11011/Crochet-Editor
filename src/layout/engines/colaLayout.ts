@@ -1,8 +1,8 @@
-import type { Pattern, StitchId } from '../model';
-import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
-import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from './layoutUtils.ts';
-import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
-import { STITCH_GEOMETRY } from '../model/stitchCatalog.ts';
+import type { Pattern, StitchId } from '../../model';
+import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout.ts'
+import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from '../layoutUtils.ts';
+import { EDGE_LEN, targetDistance } from '../geometry/edgeGeometry.ts';
+import { STITCH_GEOMETRY } from '../../model/stitchCatalog.ts';
 import { Layout as ColaLayout } from 'webcola';
 
 interface ColaNode {

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as RPointerEvent } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
-  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, toolAtom,
+  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, toolAtom,
 } from '../controller/store';
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { layerColor } from '../model/stitchCatalog';
+import { deformationOf, overlapByStitch, toModel } from '../layout/metrics';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const MARKERS = ['previous', 'insertion', 'slip-stitch'] as const;
@@ -16,6 +17,7 @@ export function Canvas() {
   const pattern = useAtomValue(patternAtom);
   const layout = useAtomValue(layoutAtom);
   const tool = useAtomValue(toolAtom);
+  const showDeformations = useAtomValue(showDeformationsAtom);
   const addStitch = useSetAtom(addStitchAtom);
   const addStitchInto = useSetAtom(addStitchIntoAtom);
   const addEdge = useSetAtom(addEdgeAtom);
@@ -52,6 +54,11 @@ export function Canvas() {
       return n === 0 ? base : `${base}-${n}`;
     });
   }, [pattern.edges]);
+
+  const overlaps = useMemo(
+    () => (showDeformations ? overlapByStitch(pattern, toModel(layout)) : null),
+    [showDeformations, pattern, layout],
+  );
 
   const toWorld = (cx: number, cy: number) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -179,6 +186,7 @@ export function Canvas() {
 
           {Object.values(pattern.stitches).map((s) => {
             const pl = layout.placements[s.id];
+            const d = showDeformations ? deformationOf(s.type, pl, overlaps?.get(s.id)) : null;
             if (!pl) return null;
             return (
               <g
@@ -206,12 +214,22 @@ export function Canvas() {
                   addStitchInto(s.id);
                 }}
               >
-                <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}`}</title>
+                <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}${
+                  d && d.reasons.length ? ' · ' + d.reasons.join('; ') : ''
+                }`}</title>
                 {pattern.cursor === s.id && (
                   <circle r={NODE_RADIUS + 5} strokeWidth={2} className="fill-none stroke-black" />
                 )}
                 {pending === s.id && (
                   <circle r={NODE_RADIUS + 5} strokeWidth={1.5} strokeDasharray="3 2" className="fill-none stroke-black" />
+                )}
+                {d && d.level !== 'none' && (
+                  <circle
+                    r={NODE_RADIUS + 4}
+                    strokeWidth={2}
+                    strokeDasharray={d.level === 'mild' ? '4 3' : undefined}
+                    className={`pointer-events-none fill-none ${d.level === 'strong' ? 'stroke-red-600' : 'stroke-amber-500'}`}
+                  />
                 )}
                 <circle
                   r={NODE_RADIUS} strokeWidth={2} stroke={layerColor(s.layer)}

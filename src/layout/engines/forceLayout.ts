@@ -1,7 +1,7 @@
-import type { Pattern, StitchId } from '../model';
-import type { StitchPlacement, Layout, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
-import { computeBounds, finalizeLayout } from './layoutUtils.ts';
-import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
+import type { Pattern, StitchId } from '../../model';
+import type { StitchPlacement, Layout, LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout.ts'
+import { computeBounds, finalizeLayout } from '../layoutUtils.ts';
+import { EDGE_LEN, targetDistance } from '../geometry/edgeGeometry.ts';
 
 
 /**

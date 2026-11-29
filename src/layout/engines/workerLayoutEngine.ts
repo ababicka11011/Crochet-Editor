@@ -1,5 +1,5 @@
-import type { Pattern } from '../model';
-import type { LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout';
+import type { Pattern } from '../../model';
+import type { LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout';
 
 export interface LayoutRequest {
   requestId: number;

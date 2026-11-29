@@ -1,5 +1,5 @@
 import { useAtom, useSetAtom, useAtomValue } from 'jotai';
-import { patternAtom, selectedTypeAtom, toolAtom, engineListAtom, engineIdAtom, selectEngineAtom } from '../controller/store';
+import { patternAtom, selectedTypeAtom, showDeformationsAtom, toolAtom, engineListAtom, engineIdAtom, selectEngineAtom } from '../controller/store';
 import type { Tool } from '../controller/store';
 import { CATALOG, PALETTE_TYPES } from '../model/stitchCatalog';
 import { Button } from './Button';
@@ -15,6 +15,7 @@ const h2 = 'mb-1.5 mt-4 text-[13px] font-bold first:mt-0';
 export function Palette() {
   const [tool, setTool] = useAtom(toolAtom);
   const [type, setType] = useAtom(selectedTypeAtom);
+  const [showDeformations, setShowDeformations] = useAtom(showDeformationsAtom);
   const pattern = useAtomValue(patternAtom);
   const cursor = pattern.cursor ? pattern.stitches[pattern.cursor] : undefined;
   const hint = TOOLS.find((t) => t.id === tool)?.hint;
@@ -116,6 +117,15 @@ export function Palette() {
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </div>
+      <label className="mt-4 flex cursor-pointer items-center gap-2 text-[13px]">
+        <input
+          type="checkbox"
+          checked={showDeformations}
+          onChange={(e) => setShowDeformations(e.target.checked)}
+          className="cursor-pointer accent-black"
+        />
+        Pokaż deformacje
+      </label>
     </aside>
   );
 }

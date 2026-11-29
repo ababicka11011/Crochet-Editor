@@ -4,7 +4,7 @@ import { previousOf, parentsOf, siblingsOf } from '../model/patternQueries';
 import { add, normalize, rotationFromDirection, rotationFromUp, scale, sub, upFromRotation, tangentFromRotation, dot, vecLength, type Vec } from './geometry/vec';
 import { type StitchGeometry, STITCH_GEOMETRY } from '../model/stitchCatalog';
 import { EDGE_LEN } from './geometry/edgeGeometry';
-import { forceLayout } from './forceLayout';
+import { forceLayout } from './engines/forceLayout';
 
 function directionFromLastTwo(pattern: Pattern, layout: Layout): Vec | null {
   const lastId = pattern.cursor;

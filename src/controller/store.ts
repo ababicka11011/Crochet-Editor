@@ -1,13 +1,14 @@
 import { atom } from 'jotai';
 import type { Getter, Setter } from 'jotai';
-import { type Layout, ENGINES, DEFAULT_ENGINE_ID } from '../contracts/Layout';
+import type { Layout } from '../contracts/Layout';
+import { ENGINES, DEFAULT_ENGINE_ID } from '../layout/engines';
 import type { Pattern, StitchType } from '../model';
 import type { Result } from '../contracts/Result.ts';
-import { layoutFromPositions, placeNewStitches } from '../layout/layoutUtils';
+import { finalizeLayout, layoutFromPositions, placeNewStitches } from '../layout/layoutUtils';
 import { emptyLayout, withPlacement } from '../layout/layoutUtils';
 import { addEdge, addVertex, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
 import { parseProject } from '../persist/projectFile';
-import { WorkerLayoutEngine } from '../layout/workerLayoutEngine.ts';
+import { WorkerLayoutEngine } from '../layout/engines/workerLayoutEngine';
 
 export type Tool = 'vertex' | 'insertion' | 'slip-stitch';
 
@@ -40,6 +41,8 @@ export const statusAtom = atom<{ kind: 'ok' | 'busy' | 'error'; text: string }>(
 });
 export const dirtyAtom = atom(false);
 export const autoLayoutAtom = atom(false);
+/** Czy pokazywać na płótnie oznaczenia zdeformowanych oczek. */
+export const showDeformationsAtom = atom(false);
 export const engineIdAtom = atom(DEFAULT_ENGINE_ID);
 // export const engineAtom = atom((get) => ENGINES.find((e) => e.id === get(engineIdAtom)) ?? ENGINES[0]);
 export const engineListAtom = atom<readonly EngineInfo[]>(
@@ -98,7 +101,7 @@ export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number 
   if (!id) return;
   let layout: Layout;
   if (pos) {
-    layout = withPlacement(h.present.layout, id, pos);
+    layout = finalizeLayout(r.value, withPlacement(h.present.layout, id, pos));
   } else {
     const res = placeNewStitches(h.present.pattern, h.present.layout, [id]);
     if (!res.ok) return void set(statusAtom, { kind: 'error', text: res.error });
@@ -150,9 +153,10 @@ let dragBase: Snapshot | null = null;
 export const moveNodeAtom = atom(null, (get, set, a: { id: string; x: number; y: number }) => {
   const h = get(historyAtom);
   if (!dragBase) dragBase = h.present;
+  const moved = withPlacement(h.present.layout, a.id, a);
   set(historyAtom, {
     ...h,
-    present: { ...h.present, layout: withPlacement(h.present.layout, a.id, a) },
+    present: { ...h.present, layout: finalizeLayout(h.present.pattern, moved) },
   });
 });
 

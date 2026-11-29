@@ -1,5 +1,5 @@
-import { ENGINES } from '../contracts/Layout';
-import type { LayoutRequest, LayoutResponse } from './workerLayoutEngine';
+import { ENGINES } from './engines';
+import type { LayoutRequest, LayoutResponse } from './engines/workerLayoutEngine';
 import type { LayoutResult } from '../contracts/Layout';
 
 // tsconfig ma lib "DOM", w którym `self` to Window (postMessage wymaga targetOrigin)
