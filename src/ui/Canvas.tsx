@@ -7,6 +7,7 @@ import {
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { layerColor } from '../model/stitchCatalog';
 import { deformationOf, overlapByStitch, toModel } from '../layout/metrics';
+import { symbolShapes } from './render/symbolShapes';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const MARKERS = ['previous', 'insertion', 'slip-stitch'] as const;
@@ -60,6 +61,8 @@ export function Canvas() {
     () => (showDeformations ? overlapByStitch(pattern, toModel(layout)) : null),
     [showDeformations, pattern, layout],
   );
+
+  const shapes = useMemo(() => symbolShapes(pattern, layout), [pattern, layout]);
 
   const toWorld = (cx: number, cy: number) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -254,6 +257,21 @@ export function Canvas() {
                 
               </g>
             );
+          })}
+
+          {shapes.map((sh, i) => {
+            switch (sh.kind) {
+              case 'line':
+                return <line key={i} x1={sh.a.x} y1={sh.a.y} x2={sh.b.x} y2={sh.b.y}
+                  strokeWidth={5} strokeLinecap="round" className="stroke-black" />;
+              case 'dot':
+                return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} className="fill-black" />;
+              case 'ring':
+                return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} strokeWidth={5} className="fill-none stroke-black" />;
+              case 'ellipse':
+                return <ellipse key={i} cx={0} cy={0} rx={sh.rx} ry={sh.ry} strokeWidth={5}
+                  transform={`translate(${sh.c.x} ${sh.c.y}) rotate(${sh.angle})`} className="fill-none stroke-black" />;
+            }
           })}
         </g>
       </svg>
