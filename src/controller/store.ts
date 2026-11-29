@@ -6,11 +6,12 @@ import type { Pattern, StitchType } from '../model';
 import type { Result } from '../contracts/Result.ts';
 import { finalizeLayout, layoutFromPositions, placeNewStitches } from '../layout/layoutUtils';
 import { emptyLayout, withPlacement } from '../layout/layoutUtils';
-import { addEdge, addVertex, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
+import { addEdge, addStitch, createSpace, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
 import { parseProject } from '../persist/projectFile';
 import { WorkerLayoutEngine } from '../layout/engines/workerLayoutEngine';
+import { stitchesBetween } from '../model/patternQueries.ts';
 
-export type Tool = 'vertex' | 'insertion' | 'slip-stitch';
+export type Tool = 'vertex' | 'insertion' | 'slip-stitch' | 'space';
 
 export interface EngineInfo {
   id: string;
@@ -95,7 +96,7 @@ export const setAutoLayoutAtom = atom(null, (get, set, on: boolean) => {
 
 export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
   const h = get(historyAtom);
-  const r = addVertex(h.present.pattern, get(selectedTypeAtom));
+  const r = addStitch(h.present.pattern, get(selectedTypeAtom));
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
   const id = r.value.cursor;
   if (!id) return;
@@ -116,7 +117,7 @@ export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number 
 /** Dodaje oczko wybranego typu wbite w `targetId` - jedna zmiana w historii. */
 export const addStitchIntoAtom = atom(null, (get, set, targetId: string) => {
   const h = get(historyAtom);
-  const r1 = addVertex(h.present.pattern, get(selectedTypeAtom));
+  const r1 = addStitch(h.present.pattern, get(selectedTypeAtom));
   if (!r1.ok) return void set(statusAtom, { kind: 'error', text: r1.error });
   const newId = r1.value.cursor!;
 
@@ -134,7 +135,7 @@ export const addStitchIntoAtom = atom(null, (get, set, targetId: string) => {
 
 export const addEdgeAtom = atom(null, (get, set, a: { from: string; to: string }) => {
   const tool = get(toolAtom);
-  if (tool === 'vertex') return;
+  if (tool === 'vertex' || tool === 'space') return;
   const h = get(historyAtom);
   const r = addEdge(h.present.pattern, tool, a.from, a.to);
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
@@ -226,4 +227,22 @@ export const recomputeLayoutAtom = atom(null, async (get, set) => {
   set(historyAtom, push(h, { pattern: h.present.pattern, layout: res.layout }));
   set(dirtyAtom, true);
   set(statusAtom, { kind: 'ok', text: 'Układ przeliczony.' });
+});
+
+export const createSpaceAtom = atom(null, (get, set, a: { from: string; to: string }) => {
+  const h = get(historyAtom);
+  const chain = stitchesBetween(h.present.pattern, a.from, a.to);
+  if (!chain) return void set(statusAtom, { kind: 'error', text: 'Wskazane oczka nie leżą na jednym ciągu.' });
+
+  const r = createSpace(h.present.pattern, chain);
+  if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
+
+  const holeId = r.value.id;
+  const placed = placeNewStitches(r.value.pattern, h.present.layout, [holeId]);
+  if (!placed.ok) return void set(statusAtom, { kind: 'error', text: placed.error });
+
+  set(historyAtom, push(h, { pattern: r.value.pattern, layout: placed.layout }));
+  set(dirtyAtom, true);
+  set(statusAtom, { kind: 'ok', text: `Utworzono otwór pod ${chain.length} łańcuszkami.` });
+  maybeRelayout(get, set);
 });

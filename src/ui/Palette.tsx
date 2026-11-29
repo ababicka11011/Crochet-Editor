@@ -8,6 +8,7 @@ const TOOLS: { id: Tool; label: string; key: string; hint: string }[] = [
   { id: 'vertex', label: 'Wierzchołki', key: 'v', hint: 'Kliknij puste miejsce, aby dodać wierzchołek (z krawędzią previous do bieżącego). Przeciągnij wierzchołek, aby go przesunąć.' },
   { id: 'insertion', label: 'Krawędź: insert', key: 'i', hint: 'Przeciągnij od oczka do punktu, w który jest wbite (albo kliknij oba po kolei). Bieżący wierzchołek się nie zmienia.' },
   { id: 'slip-stitch', label: 'Krawędź: slip stitch', key: 'l', hint: 'Zacznij od bieżącego wierzchołka (pierścień) i wskaż cel. Cel staje się bieżącym wierzchołkiem.' },
+  { id: 'space', label: 'Otwór', key: 'o', hint: 'Kliknij pierwszy i ostatni łańcuszek łuku, aby utworzyć pod nim otwór. Potem wbijaj oczka w otwór tak jak w zwykłe oczko.' },
 ];
 
 const h2 = 'mb-1.5 mt-4 text-[13px] font-bold first:mt-0';
@@ -80,6 +81,10 @@ export function Palette() {
         <li className="flex items-center gap-2">
           <svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" strokeWidth={1.5} strokeDasharray="5 3" className="stroke-black" /></svg>
           slip stitch
+        </li>
+        <li className="flex items-center gap-2">
+          <svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" strokeWidth={1.5} strokeDasharray="5 3" className="stroke-neutral-500" /></svg>
+          surrounding
         </li>
       </ul>
 

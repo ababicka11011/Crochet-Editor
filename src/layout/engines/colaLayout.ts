@@ -44,7 +44,6 @@ function colaLayout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
         ...(s.type === 'mr' ? { fixed: 1 } : {}) };
     }); 
 
-    // krawędzie: tylko previous i insertion, długość między środkami
     const links: ColaLink[] = pattern.edges
       .filter((e) => index.has(e.from) && index.has(e.to))
       .map((e) => ({

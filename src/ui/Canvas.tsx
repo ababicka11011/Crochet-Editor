@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as RPointerEvent } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
-  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, toolAtom,
+  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, toolAtom, createSpaceAtom
 } from '../controller/store';
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { layerColor } from '../model/stitchCatalog';
@@ -10,7 +10,7 @@ import { deformationOf, overlapByStitch, toModel } from '../layout/metrics';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const MARKERS = ['previous', 'insertion', 'slip-stitch'] as const;
-const STROKE = { previous: 'stroke-neutral-500', insertion: 'stroke-black', 'slip-stitch': 'stroke-black' };
+const STROKE = { previous: 'stroke-neutral-500', insertion: 'stroke-black', 'slip-stitch': 'stroke-black', surrounding: 'stroke-neutral-500' };
 const FILL = { previous: 'fill-neutral-500', insertion: 'fill-black', 'slip-stitch': 'fill-black' };
 
 export function Canvas() {
@@ -23,6 +23,7 @@ export function Canvas() {
   const addEdge = useSetAtom(addEdgeAtom);
   const move = useSetAtom(moveNodeAtom);
   const endMove = useSetAtom(endMoveAtom);
+  const createSpace = useSetAtom(createSpaceAtom);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setView] = useState({ x: 400, y: 300, zoom: 1 });
@@ -152,7 +153,7 @@ export function Canvas() {
           {pattern.edges.map((e, i) => {
             const a = layout.placements[e.from];
             const b = layout.placements[e.to];
-            if (!a || !b || e.kind === 'surrounding') return null;
+            if (!a || !b) return null;
             const g = edgePath(a, b, offsets[i] ?? 0);
             if (!g) return null;
             return (
@@ -160,7 +161,7 @@ export function Canvas() {
                 <path
                   d={g.d}
                   strokeWidth={1.5}
-                  strokeDasharray={e.kind === 'slip-stitch' ? '5 3' : undefined}
+                  strokeDasharray={e.kind === 'slip-stitch' || e.kind === 'surrounding' ? '5 3' : undefined}
                   className={`fill-none ${STROKE[e.kind]}`}
                   markerEnd={`url(#arr-${e.kind})`}
                 />
@@ -203,7 +204,8 @@ export function Canvas() {
                 }}
                 onPointerUp={() => {
                   if (tool !== 'vertex' && pending && pending !== s.id) {
-                    addEdge({ from: pending, to: s.id });
+                    if (tool === 'space') createSpace({ from: pending, to: s.id });
+                    else addEdge({ from: pending, to: s.id });
                     setPending(null);
                     setMouse(null);
                   }
@@ -211,7 +213,8 @@ export function Canvas() {
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   setPending(null);
-                  addStitchInto(s.id);
+                  if (tool === 'space') createSpace({ from: s.id, to: s.id });
+                  else addStitchInto(s.id);
                 }}
               >
                 <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}${
@@ -231,16 +234,24 @@ export function Canvas() {
                     className={`pointer-events-none fill-none ${d.level === 'strong' ? 'stroke-red-600' : 'stroke-amber-500'}`}
                   />
                 )}
-                <circle
-                  r={NODE_RADIUS} strokeWidth={2} stroke={layerColor(s.layer)}
-                  className="fill-white group-hover:fill-neutral-200"
-                />
-                <text
-                  textAnchor="middle" dominantBaseline="central"
-                  className="pointer-events-none fill-black text-[10px] font-semibold"
-                >
-                  {s.type}
-                </text>
+                {s.type === 'hole' ? (
+                  <circle r={NODE_RADIUS * 0.6} strokeWidth={1.5} strokeDasharray="3 2"
+                    className="fill-white stroke-neutral-500 group-hover:fill-neutral-200" />
+                ) : (
+                  <>
+                    <circle
+                      r={NODE_RADIUS} strokeWidth={2} stroke={layerColor(s.layer)}
+                      className="fill-white group-hover:fill-neutral-200"
+                    />
+                    <text
+                      textAnchor="middle" dominantBaseline="central"
+                      className="pointer-events-none fill-black text-[10px] font-semibold"
+                    >
+                      {s.type}
+                    </text>
+                  </>
+                )}
+                
               </g>
             );
           })}

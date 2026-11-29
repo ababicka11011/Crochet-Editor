@@ -51,7 +51,7 @@ class LayoutWorkerClient {
   private ensureWorker(): Worker {
     if (this.worker) return this.worker;
 
-    const w = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('../layout.worker.ts', import.meta.url), { type: 'module' });
 
     w.onmessage = (ev: MessageEvent<LayoutResponse>) => {
       const resolve = this.pending.get(ev.data.requestId);

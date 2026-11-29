@@ -18,7 +18,7 @@ export function emptyPattern(): Pattern {
  * Dodaje wierzchołek wraz z krawędzią `previous` do bieżącego wierzchołka;
  * nowy wierzchołek staje się bieżącym.
  */
-export function addVertex(p: Pattern, type: StitchType): Result<Pattern> {
+export function addStitch(p: Pattern, type: StitchType): Result<Pattern> {
   if (!p.cursor && type !== 'ch' && type !== 'mr') {
     return err('Wzór zaczyna się od łańcuszka (ch) lub magicznego kółka (mr).');
   }
@@ -76,19 +76,21 @@ export function removeLastStitch(p: Pattern): Result<Pattern> {
   const all = Object.values(p.stitches);
   const last = all.reduce<Stitch | null>((a, s) => (!a || s.order > a.order ? s : a), null);
   if (!last) return err('Wzór jest pusty.');
-  const lastSlipStitchEdge = p.edges.findLast(edge => edge.kind === 'slip-stitch' && edge.to === p.cursor);
+  const lastSlipStitchEdge = last.type === 'hole' ? undefined
+    : p.edges.findLast((e) => e.kind === 'slip-stitch' && e.to === p.cursor);
   if (lastSlipStitchEdge) {
     // jeśli ostatnio dodana krawędź to oczko ścisłe, usuń odpowiadającą mu krawędź i cofnij kursor do miejsca, z którego wychodziła krawędź
     const newEdges = p.edges.filter(edge => edge !== lastSlipStitchEdge);
-    const newPattern: Pattern = { ...p, edges: newEdges, cursor: lastSlipStitchEdge.from, currentLayer: p.currentLayer - 1 };
+    const newPattern: Pattern = { ...p, edges: newEdges, cursor: lastSlipStitchEdge.from, currentLayer: p.currentLayer };
     return { ok: true, value: newPattern };
   }
   const prev = p.edges.find((e) => e.kind === 'previous' && e.from === last.id)?.to ?? null;
   const stitches = { ...p.stitches };
   delete stitches[last.id];
   const rest = Object.values(stitches);
-  const newest = rest.reduce<Stitch | null>((a, s) => (!a || s.order > a.order ? s : a), null);
-  let cursor = p.cursor === last.id ? prev : p.cursor;
+  const newest = rest
+    .filter((s) => s.type !== 'hole')
+    .reduce<Stitch | null>((a, s) => (!a || s.order > a.order ? s : a), null);let cursor = p.cursor === last.id ? prev : p.cursor;
   if (cursor && !(cursor in stitches)) cursor = null;
   if (!cursor) cursor = newest?.id ?? null;
   return ok({
@@ -105,4 +107,46 @@ export function startNewLayer(p: Pattern): Result<Pattern> {
   const inLayer = Object.values(p.stitches).some((s) => s.layer === p.currentLayer);
   if (!inLayer) return err('Bieżąca warstwa jest pusta.');
   return ok({ ...p, currentLayer: p.currentLayer + 1 });
+}
+
+/**
+ * Tworzy węzeł odpowiadający otworowi pod łańcuszkiem
+ */
+export function createSpace(p: Pattern, surrounding: StitchId[]): Result<{ pattern: Pattern, id: StitchId }> {
+  if (surrounding.length < 1) {
+    return err('Potrzeba przynajmniej jednego otaczającego oczka');
+  }
+
+  // istnienie i typ - dla wszystkich, łącznie z pierwszym
+  const stitches: Stitch[] = [];
+  for (const id of surrounding) {
+    const s = p.stitches[id];
+    if (!s) return err(`Oczko ${id} nie istnieje.`);
+    if (s.type !== 'ch') return err('Nie wszystkie otaczające oczka są oczkami łańcuszka.');
+    stitches.push(s);
+  }
+
+  // kolejność wykonania niezależnie od kolejności zaznaczenia
+  const ordered = stitches.sort((a, b) => a.order - b.order).map((s) => s.id);
+
+  // każdy kolejny łańcuszek bezpośrednio po poprzednim
+  for (let i = 1; i < ordered.length; i++) {
+    if (previousOf(p, ordered[i]!) !== ordered[i - 1]) {
+      return err('Otaczające oczka nie występują po sobie.');
+    }
+  }
+
+  const id = `s${p.nextOrder}`;
+  const stitch: Stitch = { id, type: 'hole', layer: p.stitches[surrounding[0]].layer, order: p.nextOrder, surroundingNodes: surrounding };
+  const edges: Edge[] = [
+    ...p.edges,
+    ...ordered.map((s): Edge => ({ kind: 'surrounding', from: id, to: s })),
+  ];
+
+  return ok({ pattern: {
+    ...p,
+    stitches: { ...p.stitches, [id]: stitch },
+    edges,
+    nextOrder: p.nextOrder + 1,
+  }, id});
 }

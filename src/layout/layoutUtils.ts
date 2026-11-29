@@ -52,10 +52,22 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
   const newLayout: Layout = { ...layout };
 
   // Add new placements for the new stitches
-  newIds.forEach((id) => {
+  for (const id of newIds) {
     // add handling case where more than one parent
     const type = pattern.stitches[id]?.type;
     const stitchGeometry = STITCH_GEOMETRY[type];
+
+    if (type === 'hole') {
+      const ring = pattern.stitches[id]?.surroundingNodes ?? [];
+      const mid = ring.length % 2 === 1
+        ? [ring[(ring.length - 1) / 2]!]
+        : [ring[ring.length / 2 - 1]!, ring[ring.length / 2]!];
+      const pls = mid.map((m) => newLayout.placements[m]).filter((q): q is StitchPlacement => !!q);
+      if (pls.length === 0) return { ok: false, error: `Brak pozycji łańcuszków otworu ${id}` };
+      const pos = average(pls);
+      newLayout.placements[id] = { x: pos.x, y: pos.y, rotation: pls[0]!.rotation, sw: 1, sh: 1 };
+      continue;
+    }
 
     if (!stitchGeometry) {
       return { ok: false, error: `No geometry for stitch type: ${type}` };
@@ -130,7 +142,7 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
       default:
         return { ok: false, error: `No geometry for stitch type: ${type}` };
     }
-  });
+  };
 
   return { ok: true, layout: newLayout };
 }
