@@ -5,6 +5,7 @@ import {
   newPatternAtom, patternAtom, recomputeLayoutAtom, redoAtom, removeLastAtom, setAutoLayoutAtom,
   statusAtom, undoAtom,
 } from '../controller/store';
+import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { exportSvg } from '../persist/exportSvg';
 import { download, serializeProject } from '../persist/projectFile';
 import { Button } from './Button';
@@ -32,20 +33,13 @@ export function App() {
   const setDirty = useSetAtom(dirtyAtom);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  useKeyboardShortcuts();
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      if (e.key === 'z') { e.preventDefault(); undo(); }
-      if (e.key === 'y') { e.preventDefault(); redo(); }
-    };
     const onUnload = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
-    window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('beforeunload', onUnload);
-    };
-  }, [undo, redo, dirty]);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [dirty]);
 
   const onNew = () => {
     if (dirty && !window.confirm('Masz niezapisane zmiany. Utworzyć nowy wzór mimo to?')) return;

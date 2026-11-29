@@ -4,10 +4,10 @@ import type { Tool } from '../controller/store';
 import { CATALOG, PALETTE_TYPES } from '../model/stitchCatalog';
 import { Button } from './Button';
 
-const TOOLS: { id: Tool; label: string; hint: string }[] = [
-  { id: 'vertex', label: 'Wierzchołki', hint: 'Kliknij puste miejsce, aby dodać wierzchołek (z krawędzią previous do bieżącego). Przeciągnij wierzchołek, aby go przesunąć.' },
-  { id: 'insertion', label: 'Krawędź: insert', hint: 'Przeciągnij od oczka do punktu, w który jest wbite (albo kliknij oba po kolei). Bieżący wierzchołek się nie zmienia.' },
-  { id: 'slip-stitch', label: 'Krawędź: slip stitch', hint: 'Zacznij od bieżącego wierzchołka (pierścień) i wskaż cel. Cel staje się bieżącym wierzchołkiem.' },
+const TOOLS: { id: Tool; label: string; key: string; hint: string }[] = [
+  { id: 'vertex', label: 'Wierzchołki', key: 'v', hint: 'Kliknij puste miejsce, aby dodać wierzchołek (z krawędzią previous do bieżącego). Przeciągnij wierzchołek, aby go przesunąć.' },
+  { id: 'insertion', label: 'Krawędź: insert', key: 'i', hint: 'Przeciągnij od oczka do punktu, w który jest wbite (albo kliknij oba po kolei). Bieżący wierzchołek się nie zmienia.' },
+  { id: 'slip-stitch', label: 'Krawędź: slip stitch', key: 'l', hint: 'Zacznij od bieżącego wierzchołka (pierścień) i wskaż cel. Cel staje się bieżącym wierzchołkiem.' },
 ];
 
 const h2 = 'mb-1.5 mt-4 text-[13px] font-bold first:mt-0';
@@ -27,8 +27,17 @@ export function Palette() {
       <h2 className={h2}>Tryb</h2>
       <div className="grid gap-1">
         {TOOLS.map((t) => (
-          <Button key={t.id} active={t.id === tool} className="text-left" onClick={() => setTool(t.id)}>
+          <Button 
+            key={t.id} 
+            active={t.id === tool} 
+            aria-keyshortcuts={t.key} 
+            className="flex w-full items-center gap-2 text-left" 
+            onClick={() => setTool(t.id)}
+          >
             {t.label}
+            <kbd className="ml-auto inline-grid size-5 flex-none place-items-center rounded-sm border border-neutral-400 bg-white font-mono text-[11px] leading-none text-neutral-600">
+              {t.key}
+            </kbd>
           </Button>
         ))}
       </div>
@@ -40,6 +49,7 @@ export function Palette() {
           <li key={t}>
             <Button
               active={t === type}
+              aria-keyshortcuts={(PALETTE_TYPES.indexOf(t) + 1).toString()}
               pad="px-1.5 py-1"
               className="flex w-full items-center gap-2 text-left text-[12.5px]"
               onClick={() => { setType(t); setTool('vertex'); }}
@@ -48,6 +58,9 @@ export function Palette() {
                 {t}
               </span>
               <span>{CATALOG[t].label}</span>
+              <kbd className="ml-auto inline-grid size-5 flex-none place-items-center rounded-sm border border-neutral-400 bg-white font-mono text-[11px] leading-none text-neutral-600">
+                {PALETTE_TYPES.indexOf(t) + 1}
+              </kbd>
             </Button>
           </li>
         ))}
