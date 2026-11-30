@@ -58,7 +58,7 @@ function d3Layout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
     const initial = initialResult.ok ? initialResult.layout : start
     const firstId = firstStitch(pattern)?.id;
 
-    let nodes: Node[] = Object.values(pattern.stitches).map((s) => {
+    const nodes: Node[] = Object.values(pattern.stitches).map((s) => {
         const start = initial.placements[s.id];
         const x = start?.x ?? 0;
         const y = start?.y ?? 0;
@@ -68,7 +68,7 @@ function d3Layout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
             : { id: s.id, x, y };
     });
 
-    let links: Link[] = pattern.edges.map((e) => ({
+    const links: Link[] = pattern.edges.map((e) => ({
         source: e.from,
         target: e.to,
         kind: e.kind,

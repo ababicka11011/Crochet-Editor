@@ -74,8 +74,8 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
     }
 
     switch (type) {
-      case 'ch':
-        var d: Vec | null = directionFromLastTwo(pattern, newLayout);
+      case 'ch': {
+        let d: Vec | null = directionFromLastTwo(pattern, newLayout);
         if (!d) {
           // If we can't determine a direction, just place it next to the last stitch
           d = { x: 1, y: 0 }; // default direction to the right
@@ -87,14 +87,15 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         // Place the new chain stitch in the direction of the last two stitches
         newLayout.placements[id] = { x: newPos_ch.x, y: newPos_ch.y, rotation: rotationFromDirection(d), sh: 1, sw: 1 }; // Default placement for chain stitch
         break;
+      }
       case 'sc':
       case 'hdc':
       case 'dc':
-      case 'tr':
+      case 'tr': {
         // For these stitch types, we can position them based on their parent stitch's placement and geometry
         const parents = parentsOf(pattern, id);
 
-        var parentPos: Vec, parentRotation: number;
+        let parentPos: Vec, parentRotation: number;
 
         if (parents.length <= 0) {
           // no parent node found, return an error
@@ -117,7 +118,7 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
           parentRotation = meanUp ? rotationFromUp(meanUp) : parentPlacements[0].rotation;
         }
 
-        var n: Vec = upFromRotation(parentRotation);
+        const n: Vec = upFromRotation(parentRotation);
 
         // const stitchGeometry = stitchGeometryMap[type];
         const newPos = add(parentPos, scale(n, stitchGeometry.baseHeight * EDGE_LEN));
@@ -139,6 +140,7 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         }
         newLayout.placements[id] = { x: newPos.x, y: newPos.y, rotation: parentRotation, sh: 1, sw: 1 };
         break;
+      }
       default:
         return { ok: false, error: `No geometry for stitch type: ${type}` };
     }
