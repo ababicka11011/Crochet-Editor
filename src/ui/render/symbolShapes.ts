@@ -1,7 +1,7 @@
 import type { Layout } from '../../contracts/Layout';
 import type { Pattern, StitchId, StitchType } from '../../model';
 import { EDGE_LEN } from '../../layout/geometry/edgeGeometry';
-import { type Vec, add, average, normalize, scale, sub, vecLength } from '../../layout/geometry/vec';
+import { type Vec, add, average, dot, normalize, scale, sub, upFromRotation, vecLength } from '../../layout/geometry/vec';
 
 export type Shape =
   | { kind: 'line'; a: Vec; b: Vec }
@@ -9,14 +9,16 @@ export type Shape =
   | { kind: 'ring'; c: Vec; r: number }
   | { kind: 'ellipse'; c: Vec; rx: number; ry: number; angle: number };   // angle w stopniach (SVG)
 
+export const SYMBOL_STROKE = 5;
+
 // --- Parametry rysowania (px) -------------------------------------------
 const BAR = 0.4 * EDGE_LEN;          // połowa poprzeczki
 const CHAIN_RY = 0.15 * EDGE_LEN;    // połowa grubości elipsy łańcuszka
 const MARK = 0.18 * EDGE_LEN;        // połowa długości kreski na nóżce
 const MARK_ANGLE = Math.PI / 3;      // kąt kreski względem nóżki
 const MR_RADIUS = 0.3 * EDGE_LEN;
-const SLIP_RADIUS = 0.07 * EDGE_LEN;
-const SLIP_OFFSET = 0.15 * EDGE_LEN; // odsunięcie kropki od krawędzi
+const SLIP_RADIUS = 0.15 * EDGE_LEN;
+const SLIP_OFFSET = 0.28 * EDGE_LEN; // odsunięcie kropki od krawędzi
 const LEG_GAP = 0.4 * EDGE_LEN;   // odstęp końca nóżki od punktu wbicia
 const SC_HALF = 0.25 * EDGE_LEN;   // połowa poprzeczki krzyżyka
 
@@ -128,8 +130,17 @@ export function symbolShapes(pattern: Pattern, layout: Layout): Shape[] {
 
     if (s.type === 'ch') {
       const d = sub(b, a);
+      const along = normalize(d);
+
+      // prostopadła do łańcucha, skierowana w stronę "góry" łańcuszka (ku oczkom w niego wbitym)
+      let up: Vec = along ? { x: -along.y, y: along.x } : { x: 0, y: -1 };
+      const pl = layout.placements[s.id]!;
+      if (dot(up, upFromRotation(pl.rotation)) < 0) up = scale(up, -1);
+
+      // elipsa wisi pod osią: jej górna krawędź dotyka punktu oczka
+      const c = sub(p, scale(up, CHAIN_RY));
       out.push({
-        kind: 'ellipse', c: p, rx: vecLength(d) / 2, ry: CHAIN_RY,
+        kind: 'ellipse', c, rx: vecLength(d) / 2, ry: CHAIN_RY,
         angle: (Math.atan2(d.y, d.x) * 180) / Math.PI,
       });
       continue;

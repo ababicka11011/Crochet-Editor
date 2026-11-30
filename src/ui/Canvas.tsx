@@ -8,7 +8,7 @@ import {
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { CATALOG, layerColor } from '../model/stitchCatalog';
 import { deformationOf, overlapByStitch, toModel } from '../layout/metrics';
-import { symbolShapes } from './render/symbolShapes';
+import { SYMBOL_STROKE, symbolShapes } from './render/symbolShapes';
 import type { EdgeKind } from '../model';
 
 
@@ -198,13 +198,13 @@ export function Canvas() {
                 switch (sh.kind) {
                   case 'line':
                     return <line key={i} x1={sh.a.x} y1={sh.a.y} x2={sh.b.x} y2={sh.b.y}
-                      strokeWidth={4} strokeLinecap="round" className="stroke-black" />;
+                      strokeWidth={SYMBOL_STROKE} strokeLinecap="round" className="stroke-black" />;
                   case 'dot':
                     return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} className="fill-black" />;
                   case 'ring':
-                    return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} strokeWidth={4} className="fill-none stroke-black" />;
+                    return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} strokeWidth={SYMBOL_STROKE} className="fill-none stroke-black" />;
                   case 'ellipse':
-                    return <ellipse key={i} cx={0} cy={0} rx={sh.rx} ry={sh.ry} strokeWidth={4}
+                    return <ellipse key={i} cx={0} cy={0} rx={sh.rx} ry={sh.ry} strokeWidth={SYMBOL_STROKE}
                       transform={`translate(${sh.c.x} ${sh.c.y}) rotate(${sh.angle})`} className="fill-none stroke-black" />;
                 }
               })}

@@ -54,7 +54,7 @@ export function App() {
         <Button onClick={onNew}>Nowy</Button>
         <Button onClick={() => fileInput.current?.click()}>Otwórz</Button>
         <Button onClick={() => { download('wzor.crochet.json', serializeProject(pattern, layout), 'application/json'); setDirty(false); }}>Zapisz</Button>
-        <Button onClick={() => download('graf.svg', exportSvg(pattern, layout), 'image/svg+xml')}>Eksportuj SVG</Button>
+        <Button onClick={() => download('graf.svg', exportSvg(pattern, layout, drawSymbols ? 'symbols' : 'graph'), 'image/svg+xml')}>Eksportuj SVG</Button>
         <Sep />
         <Button disabled={!canUndo} onClick={() => undo()}>Cofnij</Button>
         <Button disabled={!canRedo} onClick={() => redo()}>Ponów</Button>
