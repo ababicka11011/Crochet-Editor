@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { ForceLayoutEngine } from "./forceLayout";
+import { ForceLayoutEngine } from "./engines/forceLayout";
 import { emptyPattern } from "../model/pattern";
 import { computeMetrics, layerRegularity } from "./metrics";
 import type { Pattern } from '../model';
 import type { LayerKind } from './metrics';
-import { D3LayoutEngine } from "./d3Layout";
-import { ColaLayoutEngine } from "./colaLayout";
+import { D3LayoutEngine } from "./engines/d3Layout";
+import { ColaLayoutEngine } from "./engines/colaLayout";
 
 interface Fixture { name: string; pattern: Pattern; layerKind: LayerKind }
 

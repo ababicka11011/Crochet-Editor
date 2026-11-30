@@ -44,6 +44,7 @@ export const dirtyAtom = atom(false);
 export const autoLayoutAtom = atom(false);
 /** Czy pokazywać na płótnie oznaczenia zdeformowanych oczek. */
 export const showDeformationsAtom = atom(false);
+export const drawSymbolsAtom = atom(false);
 export const engineIdAtom = atom(DEFAULT_ENGINE_ID);
 // export const engineAtom = atom((get) => ENGINES.find((e) => e.id === get(engineIdAtom)) ?? ENGINES[0]);
 export const engineListAtom = atom<readonly EngineInfo[]>(

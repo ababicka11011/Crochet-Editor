@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as RPointerEvent } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
-  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, toolAtom, createSpaceAtom
+  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, 
+  toolAtom, createSpaceAtom, drawSymbolsAtom
 } from '../controller/store';
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { layerColor } from '../model/stitchCatalog';
@@ -19,6 +20,7 @@ export function Canvas() {
   const layout = useAtomValue(layoutAtom);
   const tool = useAtomValue(toolAtom);
   const showDeformations = useAtomValue(showDeformationsAtom);
+  const drawSymbols = useAtomValue(drawSymbolsAtom);
   const addStitch = useSetAtom(addStitchAtom);
   const addStitchInto = useSetAtom(addStitchIntoAtom);
   const addEdge = useSetAtom(addEdgeAtom);
@@ -62,7 +64,12 @@ export function Canvas() {
     [showDeformations, pattern, layout],
   );
 
-  const shapes = useMemo(() => symbolShapes(pattern, layout), [pattern, layout]);
+  const shapes = useMemo(() => {
+    if (drawSymbols)
+      return symbolShapes(pattern, layout);
+    else
+      return [];
+  }, [drawSymbols, pattern, layout]);
 
   const toWorld = (cx: number, cy: number) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -153,7 +160,8 @@ export function Canvas() {
           onPointerDown={(e) => { pan.current = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }; }}
         />
         <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
-          {pattern.edges.map((e, i) => {
+          // Rysowanie krawędzi łączących oczka
+          {!drawSymbols && pattern.edges.map((e, i) => {
             const a = layout.placements[e.from];
             const b = layout.placements[e.to];
             if (!a || !b) return null;
@@ -180,6 +188,27 @@ export function Canvas() {
             );
           })}
 
+          // Rysowanie symboli (jeśli włączone)
+          {drawSymbols && (
+            <g className="pointer-events-none">
+              {shapes.map((sh, i) => {
+                switch (sh.kind) {
+                  case 'line':
+                    return <line key={i} x1={sh.a.x} y1={sh.a.y} x2={sh.b.x} y2={sh.b.y}
+                      strokeWidth={4} strokeLinecap="round" className="stroke-black" />;
+                  case 'dot':
+                    return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} className="fill-black" />;
+                  case 'ring':
+                    return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} strokeWidth={4} className="fill-none stroke-black" />;
+                  case 'ellipse':
+                    return <ellipse key={i} cx={0} cy={0} rx={sh.rx} ry={sh.ry} strokeWidth={4}
+                      transform={`translate(${sh.c.x} ${sh.c.y}) rotate(${sh.angle})`} className="fill-none stroke-black" />;
+                }
+              })}
+            </g>
+          )}
+
+          // Linia wyznaczająca tworzoną krawędź
           {pendingPos && mouse && (
             <line
               x1={pendingPos.x} y1={pendingPos.y} x2={mouse.x} y2={mouse.y}
@@ -188,10 +217,12 @@ export function Canvas() {
             />
           )}
 
+          // Rysowanie węzłów/niewidocznych nakładek wyłapujących kliknięcia
           {Object.values(pattern.stitches).map((s) => {
             const pl = layout.placements[s.id];
-            const d = showDeformations ? deformationOf(s.type, pl, overlaps?.get(s.id)) : null;
             if (!pl) return null;
+            const d = showDeformations ? deformationOf(s.type, pl, overlaps?.get(s.id)) : null;
+
             return (
               <g
                 key={s.id}
@@ -223,7 +254,7 @@ export function Canvas() {
                 <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}${
                   d && d.reasons.length ? ' · ' + d.reasons.join('; ') : ''
                 }`}</title>
-                {pattern.cursor === s.id && (
+                {!drawSymbols && pattern.cursor === s.id && (
                   <circle r={NODE_RADIUS + 5} strokeWidth={2} className="fill-none stroke-black" />
                 )}
                 {pending === s.id && (
@@ -237,7 +268,13 @@ export function Canvas() {
                     className={`pointer-events-none fill-none ${d.level === 'strong' ? 'stroke-red-600' : 'stroke-amber-500'}`}
                   />
                 )}
-                {s.type === 'hole' ? (
+                {drawSymbols ? (
+                  // obszar kliknięcia: niewidoczny, delikatnie podświetlany po najechaniu
+                  <circle
+                    r={NODE_RADIUS}
+                    className="fill-transparent group-hover:fill-neutral-300/40"
+                  />
+                ) : s.type === 'hole' ? (
                   <circle r={NODE_RADIUS * 0.6} strokeWidth={1.5} strokeDasharray="3 2"
                     className="fill-white stroke-neutral-500 group-hover:fill-neutral-200" />
                 ) : (
@@ -259,20 +296,6 @@ export function Canvas() {
             );
           })}
 
-          {shapes.map((sh, i) => {
-            switch (sh.kind) {
-              case 'line':
-                return <line key={i} x1={sh.a.x} y1={sh.a.y} x2={sh.b.x} y2={sh.b.y}
-                  strokeWidth={5} strokeLinecap="round" className="stroke-black" />;
-              case 'dot':
-                return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} className="fill-black" />;
-              case 'ring':
-                return <circle key={i} cx={sh.c.x} cy={sh.c.y} r={sh.r} strokeWidth={5} className="fill-none stroke-black" />;
-              case 'ellipse':
-                return <ellipse key={i} cx={0} cy={0} rx={sh.rx} ry={sh.ry} strokeWidth={5}
-                  transform={`translate(${sh.c.x} ${sh.c.y}) rotate(${sh.angle})`} className="fill-none stroke-black" />;
-            }
-          })}
         </g>
       </svg>
       <div className="absolute right-3 bottom-3 flex items-center gap-2 rounded-sm border border-neutral-400 bg-white px-1.5 py-0.5">

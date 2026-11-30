@@ -3,7 +3,7 @@ import type { Layout } from '../contracts/Layout';
 import type { Result } from '../contracts/Result';
 
 const VERSION = '1.1';
-const TYPES = ['ch', 'sc', 'hdc', 'dc', 'tr', 'mr'];
+const TYPES = ['ch', 'sc', 'hdc', 'dc', 'tr', 'mr', 'hole'];
 const KINDS = ['previous', 'insertion', 'slip-stitch', 'surrounding'];
 
 export type Positions = Record<string, { x: number; y: number }>;

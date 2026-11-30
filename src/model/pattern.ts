@@ -22,6 +22,9 @@ export function addStitch(p: Pattern, type: StitchType): Result<Pattern> {
   if (!p.cursor && type !== 'ch' && type !== 'mr') {
     return err('Wzór zaczyna się od łańcuszka (ch) lub magicznego kółka (mr).');
   }
+  if (p.cursor && type === 'mr') {
+    return err('Nie można dodać magicznego kółka (mr) w środku wzoru.');
+  }
   const id = `s${p.nextOrder}`;
   const stitch: Stitch = { id, type, layer: p.currentLayer, order: p.nextOrder };
   const edges: Edge[] = [...p.edges];
@@ -102,6 +105,7 @@ export function removeLastStitch(p: Pattern): Result<Pattern> {
   });
 }
 
+/** Zmienia warstwę na kolejną */
 export function startNewLayer(p: Pattern): Result<Pattern> {
   if (!p.cursor) return err('Najpierw dodaj wierzchołek.');
   const inLayer = Object.values(p.stitches).some((s) => s.layer === p.currentLayer);
@@ -109,9 +113,7 @@ export function startNewLayer(p: Pattern): Result<Pattern> {
   return ok({ ...p, currentLayer: p.currentLayer + 1 });
 }
 
-/**
- * Tworzy węzeł odpowiadający otworowi pod łańcuszkiem
- */
+/** Tworzy węzeł odpowiadający otworowi pod łańcuszkiem */
 export function createSpace(p: Pattern, surrounding: StitchId[]): Result<{ pattern: Pattern, id: StitchId }> {
   if (surrounding.length < 1) {
     return err('Potrzeba przynajmniej jednego otaczającego oczka');

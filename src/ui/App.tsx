@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import {
   autoLayoutAtom, canRedoAtom, canUndoAtom, dirtyAtom, layoutAtom, loadProjectAtom, newLayerAtom,
   newPatternAtom, patternAtom, recomputeLayoutAtom, redoAtom, removeLastAtom, setAutoLayoutAtom,
-  statusAtom, undoAtom,
+  statusAtom, undoAtom, drawSymbolsAtom
 } from '../controller/store';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { exportSvg } from '../persist/exportSvg';
@@ -22,6 +22,7 @@ export function App() {
   const canUndo = useAtomValue(canUndoAtom);
   const canRedo = useAtomValue(canRedoAtom);
   const auto = useAtomValue(autoLayoutAtom);
+  const drawSymbols = useAtomValue(drawSymbolsAtom);
   const setAuto = useSetAtom(setAutoLayoutAtom);
   const undo = useSetAtom(undoAtom);
   const redo = useSetAtom(redoAtom);
@@ -31,6 +32,7 @@ export function App() {
   const newPattern = useSetAtom(newPatternAtom);
   const load = useSetAtom(loadProjectAtom);
   const setDirty = useSetAtom(dirtyAtom);
+  const setDrawSymbols = useSetAtom(drawSymbolsAtom);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useKeyboardShortcuts();
@@ -63,6 +65,10 @@ export function App() {
         <label className="flex cursor-pointer items-center gap-1.5 text-[13px]">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           Przeliczaj po każdej zmianie
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5 text-[13px]">
+          <input type="checkbox" checked={drawSymbols} onChange={(e) => setDrawSymbols(e.target.checked)} />
+          Rysuj symbole
         </label>
         <input
           ref={fileInput} type="file" accept=".json" hidden

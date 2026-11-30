@@ -18,6 +18,7 @@ const MR_RADIUS = 0.3 * EDGE_LEN;
 const SLIP_RADIUS = 0.07 * EDGE_LEN;
 const SLIP_OFFSET = 0.15 * EDGE_LEN; // odsunięcie kropki od krawędzi
 const LEG_GAP = 0.4 * EDGE_LEN;   // odstęp końca nóżki od punktu wbicia
+const SC_HALF = 0.25 * EDGE_LEN;   // połowa poprzeczki krzyżyka
 
 /** Liczba kresek na nóżce: hdc - T bez kresek, dc - jedna, tr - dwie. */
 const MARKS: Partial<Record<StitchType, number>> = { hdc: 0, dc: 1, tr: 2 };
@@ -77,7 +78,6 @@ function leg(m: Vec, parent: Vec, marks: number, out: Shape[]) {
   const d = normalize(full);
   if (!d) return;
 
-  // nie skracaj o więcej niż 30% długości - przy krótkich nóżkach zostaje widoczny odcinek
   const end = legEnd(m, parent);
   out.push({ kind: 'line', a: m, b: end });
 
@@ -100,8 +100,8 @@ export function symbolShapes(pattern: Pattern, layout: Layout): Shape[] {
     const pl = id === undefined ? undefined : layout.placements[id];
     return pl ? { x: pl.x, y: pl.y } : null;
   };
-  const sameLayerPos = (id: StitchId | undefined, layer: number): Vec | null =>
-    id !== undefined && pattern.stitches[id]?.layer === layer ? pos(id) : null;
+//   const sameLayerPos = (id: StitchId | undefined, layer: number): Vec | null =>
+//     id !== undefined && pattern.stitches[id]?.layer === layer ? pos(id) : null;
 
   const out: Shape[] = [];
 
@@ -112,10 +112,17 @@ export function symbolShapes(pattern: Pattern, layout: Layout): Shape[] {
     if (s.type === 'mr') { out.push({ kind: 'ring', c: p, r: MR_RADIUS }); continue; }
     if (s.type === 'hole') continue;
 
+    // const [a, b] = crossbar(
+    //   p,
+    //   sameLayerPos(idx.prev.get(s.id), s.layer),
+    //   sameLayerPos(idx.next.get(s.id), s.layer),
+    //   BAR
+    // );
+
     const [a, b] = crossbar(
       p,
-      sameLayerPos(idx.prev.get(s.id), s.layer),
-      sameLayerPos(idx.next.get(s.id), s.layer),
+      pos(idx.prev.get(s.id)),
+      pos(idx.next.get(s.id)),
       BAR
     );
 
@@ -133,13 +140,18 @@ export function symbolShapes(pattern: Pattern, layout: Layout): Shape[] {
       .map((id) => pos(id))
       .filter((q): q is Vec => q !== null);
 
-    // półsłupek: nóżka wystaje ponad poprzeczkę - symbol "+"
     if (s.type === 'sc' && parents.length > 0) {
-    // półsłupek "+": nóżka od góry oczka, poprzeczka przesunięta na jej środek
-      for (const parent of parents) leg(m, parent, 0, out);
-      const bottom = legEnd(m, average(parents));
-      const shift = scale(sub(bottom, m), 0.5);
-      out.push({ kind: 'line', a: add(a, shift), b: add(b, shift) });
+    // półsłupek: "+" na każdej nóżce, bez wspólnej poprzeczki
+      for (const parent of parents) {
+        const end = legEnd(p, parent);
+        out.push({ kind: 'line', a: p, b: end });
+
+        const d = normalize(sub(end, p));
+        if (!d) continue;
+        const mid = scale(add(p, end), 0.5);
+        const perp = scale({ x: -d.y, y: d.x }, SC_HALF);
+        out.push({ kind: 'line', a: sub(mid, perp), b: add(mid, perp) });
+      }
     } else {
       out.push({ kind: 'line', a, b });
       for (const parent of parents) leg(m, parent, MARKS[s.type] ?? 0, out);
