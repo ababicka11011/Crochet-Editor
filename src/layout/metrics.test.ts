@@ -58,7 +58,7 @@ describe('overlapMetrics', () => {
     expect(overlapMetrics(pattern, layout).collisionCount).toBe(0);
   });
 
-  it('pomija parę oczko - punkt wbicia', () => {
+  it('uwzględnia parę oczko - punkt wbicia', () => {
     const { pattern, layout } = make(
       [
         { id: 'a', type: 'dc', pl: place(0, 0) },
@@ -66,7 +66,7 @@ describe('overlapMetrics', () => {
       ],
       [{ kind: 'insertion', from: 'b', to: 'a', insertion: 'both-loops' }],
     );
-    expect(overlapMetrics(pattern, layout).collisionCount).toBe(0);
+    expect(overlapMetrics(pattern, layout).collisionCount).toBe(1);
   });
 
   it('pomija oczka bez geometrii (magiczne kółko)', () => {

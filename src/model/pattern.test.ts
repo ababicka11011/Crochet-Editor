@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Pattern } from '../model';
-import { addEdge, addVertex, emptyPattern, removeLastStitch, startNewLayer } from './pattern';
+import { addEdge, addStitch, emptyPattern, removeLastStitch, startNewLayer } from './pattern';
 
-function build(...types: Parameters<typeof addVertex>[1][]): Pattern {
+function build(...types: Parameters<typeof addStitch>[1][]): Pattern {
   let p = emptyPattern();
   for (const t of types) {
-    const r = addVertex(p, t);
+    const r = addStitch(p, t);
     if (!r.ok) throw new Error(r.error);
     p = r.value;
   }
@@ -14,9 +14,9 @@ function build(...types: Parameters<typeof addVertex>[1][]): Pattern {
 
 describe('model wzoru', () => {
   it('pierwszy wierzchołek musi być ch lub mr', () => {
-    expect(addVertex(emptyPattern(), 'dc').ok).toBe(false);
-    expect(addVertex(emptyPattern(), 'mr').ok).toBe(true);
-    expect(addVertex(emptyPattern(), 'ch').ok).toBe(true);
+    expect(addStitch(emptyPattern(), 'dc').ok).toBe(false);
+    expect(addStitch(emptyPattern(), 'mr').ok).toBe(true);
+    expect(addStitch(emptyPattern(), 'ch').ok).toBe(true);
   });
 
   it('nowy wierzchołek dostaje krawędź previous do bieżącego i staje się bieżącym', () => {
@@ -34,13 +34,18 @@ describe('model wzoru', () => {
     expect(r.ok && r.value.edges.some((e) => e.kind === 'insertion')).toBe(true);
   });
 
-  it('insert: odrzuca ch jako źródło, przyszły cel i duplikat', () => {
+  it('insert: odrzuca ch jako źródło i przyszły cel', () => {
     const p = build('ch', 'ch', 'sc');
     expect(addEdge(p, 'insertion', 's1', 's0').ok).toBe(false); // ch
     expect(addEdge(p, 'insertion', 's0', 's2').ok).toBe(false);
+  });
+
+  it('pozwala na dodanie wielokrotnych krawędzi insert', () => {
+    const p = build('ch', 'ch', 'sc');
     const once = addEdge(p, 'insertion', 's2', 's0');
-    if (!once.ok) throw new Error('unexpected');
-    expect(addEdge(once.value, 'insertion', 's2', 's0').ok).toBe(false);
+    expect(once.ok).toBe(true)
+    const twice = addEdge(p, 'insertion', 's2', 's0');
+    expect(twice.ok).toBe(true)
   });
 
   it('slip stitch przenosi bieżący wierzchołek na cel, tylko z bieżącego', () => {
