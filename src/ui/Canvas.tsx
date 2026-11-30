@@ -6,14 +6,17 @@ import {
   toolAtom, createSpaceAtom, drawSymbolsAtom
 } from '../controller/store';
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
-import { layerColor } from '../model/stitchCatalog';
+import { CATALOG, layerColor } from '../model/stitchCatalog';
 import { deformationOf, overlapByStitch, toModel } from '../layout/metrics';
 import { symbolShapes } from './render/symbolShapes';
+import type { EdgeKind } from '../model';
+
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const MARKERS = ['previous', 'insertion', 'slip-stitch'] as const;
-const STROKE = { previous: 'stroke-neutral-500', insertion: 'stroke-black', 'slip-stitch': 'stroke-black', surrounding: 'stroke-neutral-500' };
-const FILL = { previous: 'fill-neutral-500', insertion: 'fill-black', 'slip-stitch': 'fill-black' };
+const MARKERS: EdgeKind[] = ['previous', 'insertion', 'slip-stitch', 'surrounding'] as const;
+const STROKE: Record<EdgeKind, string> = { previous: 'stroke-neutral-500', insertion: 'stroke-black', 'slip-stitch': 'stroke-black', surrounding: 'stroke-neutral-500' };
+const FILL: Record<EdgeKind, string> = { previous: 'fill-neutral-500', insertion: 'fill-black', 'slip-stitch': 'fill-black', surrounding: 'fill-neutral-500' };
+const DASH: Partial<Record<EdgeKind, string>> = { 'slip-stitch': '5 3', surrounding: '2 3' };
 
 export function Canvas() {
   const pattern = useAtomValue(patternAtom);
@@ -172,7 +175,7 @@ export function Canvas() {
                 <path
                   d={g.d}
                   strokeWidth={1.5}
-                  strokeDasharray={e.kind === 'slip-stitch' || e.kind === 'surrounding' ? '5 3' : undefined}
+                  strokeDasharray={DASH[e.kind]}
                   className={`fill-none ${STROKE[e.kind]}`}
                   markerEnd={`url(#arr-${e.kind})`}
                 />
@@ -238,7 +241,7 @@ export function Canvas() {
                 }}
                 onPointerUp={() => {
                   if (tool !== 'vertex' && pending && pending !== s.id) {
-                    if (tool === 'space') createSpace({ from: pending, to: s.id });
+                    if (tool === 'surrounding') createSpace({ from: pending, to: s.id });
                     else addEdge({ from: pending, to: s.id });
                     setPending(null);
                     setMouse(null);
@@ -247,7 +250,7 @@ export function Canvas() {
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   setPending(null);
-                  if (tool === 'space') createSpace({ from: s.id, to: s.id });
+                  if (tool === 'surrounding') createSpace({ from: s.id, to: s.id });
                   else addStitchInto(s.id);
                 }}
               >
@@ -287,11 +290,11 @@ export function Canvas() {
                       textAnchor="middle" dominantBaseline="central"
                       className="pointer-events-none fill-black text-[10px] font-semibold"
                     >
-                      {s.type}
+                      {CATALOG[s.type].short}
                     </text>
                   </>
                 )}
-                
+              
               </g>
             );
           })}

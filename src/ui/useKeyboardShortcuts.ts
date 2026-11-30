@@ -4,7 +4,7 @@ import { redoAtom, selectedTypeAtom, toolAtom, undoAtom, newLayerAtom, recompute
 import type { Tool } from '../controller/store';
 import { PALETTE_TYPES } from '../model/stitchCatalog';
 
-const TOOL_KEYS: Record<string, Tool> = { v: 'vertex', i: 'insertion', l: 'slip-stitch', o: 'space' };
+const TOOL_KEYS: Record<string, Tool> = { v: 'vertex', i: 'insertion', l: 'slip-stitch', o: 'surrounding' };
 
 function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;

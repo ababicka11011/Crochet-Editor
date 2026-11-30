@@ -11,7 +11,7 @@ import { parseProject } from '../persist/projectFile';
 import { WorkerLayoutEngine } from '../layout/engines/workerLayoutEngine';
 import { stitchesBetween } from '../model/patternQueries.ts';
 
-export type Tool = 'vertex' | 'insertion' | 'slip-stitch' | 'space';
+export type Tool = 'vertex' | 'insertion' | 'slip-stitch' | 'surrounding';
 
 export interface EngineInfo {
   id: string;
@@ -97,6 +97,7 @@ export const setAutoLayoutAtom = atom(null, (get, set, on: boolean) => {
 
 export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
   const h = get(historyAtom);
+  const type = get(selectedTypeAtom);
   const r = addStitch(h.present.pattern, get(selectedTypeAtom));
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
   const id = r.value.cursor;
@@ -111,7 +112,12 @@ export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number 
   }
   set(historyAtom, push(h, { pattern: r.value, layout }));
   set(dirtyAtom, true);
-  set(statusAtom, { kind: 'ok', text: 'Dodano wierzchołek i krawędź previous.' });
+  set(statusAtom, {
+    kind: 'ok',
+    text: type === 'hole'
+      ? 'Dodano otwór (bez krawędzi previous, bieżący wierzchołek bez zmian).'
+      : 'Dodano wierzchołek i krawędź previous.',
+  });
   maybeRelayout(get, set);
 });
 
@@ -136,7 +142,7 @@ export const addStitchIntoAtom = atom(null, (get, set, targetId: string) => {
 
 export const addEdgeAtom = atom(null, (get, set, a: { from: string; to: string }) => {
   const tool = get(toolAtom);
-  if (tool === 'vertex' || tool === 'space') return;
+  if (tool === 'vertex' || tool === 'surrounding') return;
   const h = get(historyAtom);
   const r = addEdge(h.present.pattern, tool, a.from, a.to);
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
@@ -144,7 +150,9 @@ export const addEdgeAtom = atom(null, (get, set, a: { from: string; to: string }
   set(dirtyAtom, true);
   set(statusAtom, {
     kind: 'ok',
-    text: tool === 'slip-stitch' ? 'Slip stitch - bieżący wierzchołek zmieniony.' : 'Dodano krawędź insert.',
+    text: tool === 'slip-stitch'
+      ? 'Slip stitch - bieżący wierzchołek zmieniony.'
+      : 'Dodano krawędź insert.',
   });
   maybeRelayout(get, set);
 });
