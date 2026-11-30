@@ -1,0 +1,679 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs,array}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,decorations.pathmorphing,decorations.pathreplacing,backgrounds}
+
+
+\definecolor{accent}{HTML}{7A1F2B}
+\definecolor{lightgray}{HTML}{ECECEC}
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{block title}{fg=black,bg=lightgray}
+\setbeamercolor{block body}{fg=black,bg=lightgray!45}
+\setbeamerfont{block title}{series=\bfseries}
+\setbeamertemplate{frametitle}{%
+  \vspace{0.5em}{\usebeamerfont{frametitle}\bfseries\Large\insertframetitle}\par
+  \vspace{0.15em}{\color{accent}\hrule height 1pt}}
+  
+\setbeamercolor{footline}{fg=gray}
+\setbeamertemplate{footline}[frame number]
+
+\renewcommand{\arraystretch}{1.15}
+
+\newcommand{\screenshot}[2][\linewidth]{%
+  \IfFileExists{#2}{\includegraphics[width=#1,height=0.55\textheight,keepaspectratio]{#2}}{%
+    \fcolorbox{gray}{lightgray}{\parbox[c][0.45\textheight][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{%
+      \centering\color{gray}\small screenshot placeholder:\\[2pt]\texttt{#2}}}}}
+
+\lstset{basicstyle=\ttfamily\scriptsize,frame=single,rulecolor=\color{gray},
+  backgroundcolor=\color{lightgray!35},breaklines=true,columns=fullflexible,keepspaces=true}
+
+\tikzset{
+  vert/.style={circle,draw,thick,minimum size=7.5mm,inner sep=0pt,font=\scriptsize\bfseries,fill=white},
+  prev/.style={-{Stealth[length=2mm]},gray,thick},
+  ins/.style={-{Stealth[length=2mm]},thick},
+  slip/.style={-{Stealth[length=2mm]},thick,dash pattern=on 3pt off 2pt},
+  surr/.style={-{Stealth[length=2mm]},gray,thick,dotted},
+  box/.style={draw,rounded corners=2pt,thick,align=center,font=\scriptsize,inner sep=3pt,fill=white},
+}
+\newcommand{\lprev}{\tikz[baseline=-0.6ex]\draw[prev](0,0)--(8mm,0);}
+\newcommand{\lins}{\tikz[baseline=-0.6ex]\draw[ins](0,0)--(8mm,0);}
+\newcommand{\lslip}{\tikz[baseline=-0.6ex]\draw[slip](0,0)--(8mm,0);}
+\newcommand{\lsurr}{\tikz[baseline=-0.6ex]\draw[surr](0,0)--(8mm,0);}
+
+
+\title{Edytor schematów szydełkowych\\z automatycznym rozmieszczaniem symboli}
+\author{Anna Babicka, Wiktor Murawski}
+\institute{Politechnika Warszawska\\Wydział Matematyki i Nauk Informacyjnych\\[0.4em]Promotor: dr inż. Paweł Kotowski}
+\date{\today}
+\IfFileExists{logo-pw.png}{\titlegraphic{\includegraphics[height=1.2cm]{logo-pw.png}}}{}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+\begin{frame}{Plan prezentacji}
+  \tableofcontents
+\end{frame}
+
+% =============================================================================
+\section{Wprowadzenie i zakres}
+
+\begin{frame}{Motywacja}
+\begin{columns}[T]
+\column{.58\textwidth}
+\begin{itemize}
+  \item Schemat to czytelna, \textbf{niezależna od języka} forma zapisu wzoru: pokazuje relacje między oczkami.
+  \item Tworzenie schematów w dostępnych narzędziach to w dużej mierze \textbf{praca ręczna}: regularna siatka lub okręgi, ręczne przesuwanie i obracanie symboli.
+  \item Zmiana struktury wzoru wymusza \textbf{ponowne dopasowanie} wielu symboli.
+  \item Trudno przewidzieć, jak zmiana wpłynie na kształt robótki, a sprawdzanie wariantów na szydełku oznacza wielokrotne prucie.
+\end{itemize}
+\column{.4\textwidth}
+\screenshot{img/Crochet-Star-Pattern.jpg}\\[2pt]
+{\scriptsize Przykładowy schemat szydełkowy.}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Cel projektu}
+\begin{block}{Cel}
+Zaprojektowanie, implementacja i ocena \textbf{intuicyjnej aplikacji webowej} do tworzenia schematów szydełkowych 2D, która \textbf{odciąża użytkownika od ręcznego rozmieszczania symboli}.
+\end{block}
+\begin{itemize}
+  \item Wzór jest reprezentowany jako \textbf{graf oczek}, a układ schematu wyznaczany \textbf{automatycznie}: z uwzględnieniem proporcji symboli, ich orientacji względem oczka, w które są wbite, i odległości między sąsiadami.
+  \item Nie tworzymy nowego algorytmu: wartość inżynierska to \textbf{dobór, integracja i dostosowanie} istniejących metod (force-directed) do interaktywnego edytora.
+  \item Użytkownicy: hobbyści projektujący i modyfikujący wzory oraz autorzy publikujący schematy; znają ściegi, nie muszą znać grafów ani algorytmów.
+  \item Kryterium sukcesu: czy poprawny schemat powstaje \textbf{szybciej} niż przy ręcznym rozmieszczaniu symboli w ogólnym narzędziu graficznym.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Istniejące rozwiązania i inspiracje}
+\footnotesize
+\begin{tabular}{@{}p{3.3cm}p{5.6cm}p{3.9cm}@{}}
+\toprule
+\textbf{Rozwiązanie} & \textbf{Co robi} & \textbf{Znaczenie dla projektu}\\
+\midrule
+Stitch Fiddle, CrochetCharts & edytory schematów: symbole, siatki kołowe, przyciąganie; układ ręczny & punkt odniesienia (użyteczność)\\
+Seitz i in. (2022) & wzór jako graf skierowany; edytor 2D/3D z układem siłowym & podstawa modelu danych\\
+Greer, Mould (2025) & wzór $\to$ graf $\to$ układ force-directed (3D) & podstawa wyboru metody układu\\
+AmiGo (Edelstein i in., 2022) & wzór generowany z modelu 3D (Crochet Graph) & odwrotny kierunek: od geometrii do wzoru\\
+CrochetPARADE (Stassev) & tworzenie, wizualizacja i analiza wzorów; formalna warstwa pośrednia & przykład: opis $\to$ wizualizacja\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+\begin{block}{Wnioski z badań Seitz i in. (6 projektantów)}
+\footnotesize Podgląd kształtu oceniono wysoko, ale \textbf{ruch wzoru} przy dodawaniu oczek utrudniał orientację, a odstępy między symbolami bywały zbyt duże.
+\end{block}
+\end{frame}
+
+
+\begin{frame}{Pomysł: wzór jako graf skierowany}
+\begin{columns}[T]
+\column{.5\textwidth}
+\begin{itemize}\small
+  \item \textbf{Wierzchołek} = punkt wbicia (najczęściej oczko).
+  \item \lprev\ \texttt{previous}: skąd wychodzi nić.
+  \item \lins\ \texttt{insert}: w co wbite jest oczko (wraz ze sposobem wbicia).
+  \item \lslip\ \texttt{slip stitch}: oczko ścisłe łączące dwa punkty.
+  \item \lsurr\ \texttt{surrounding}: otwór ($\texttt{hole}$) i oczka na jego brzegu.
+  \item Rzędy i okrążenia to jedno pojęcie: \textbf{warstwa}.
+\end{itemize}
+\vspace{0.4em}
+{\small Struktura wzoru jest \textbf{oddzielona} od jego układu na ekranie: model opisuje \emph{co} zaprojektowano, algorytm \emph{jak} to narysować.}
+\column{.47\textwidth}
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  \node[vert] (s0) at (0,0) {ch};
+  \node[vert] (s1) at (2.2,0) {ch};
+  \node[vert] (s2) at (4.4,0) {ch};
+  \node[vert] (s3) at (2.2,1.9) {sc};
+  \node[vert] (s4) at (0,1.9) {sc};
+  \draw[prev] (s1) -- (s0);
+  \draw[prev] (s2) -- (s1);
+  \draw[prev] (s3) -- (s2);
+  \draw[prev] (s4) -- (s3);
+  \draw[ins] (s3) -- (s1);
+  \draw[ins] (s4) -- (s0);
+\end{tikzpicture}\\[2pt]
+{\scriptsize Łańcuszek $\mathrm{ch}$ i dwa półsłupki $\mathrm{sc}$ wbite w oczka łańcuszka.}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Zakres: MVP i funkcje opcjonalne}
+\begin{columns}[T]
+\column{.5\textwidth}
+\begin{block}{MVP (musi działać)}
+\small
+\begin{enumerate}
+  \item Graficzny edytor: dodawanie, usuwanie, edycja elementów, podgląd wzoru
+  \item Automatyczne rozmieszczanie symboli algorytmem force-directed
+  \item Zapis i wczytanie projektu (JSON, dane strukturalne)
+  \item Eksport do SVG, PDF, PNG, JPEG
+\end{enumerate}
+\end{block}
+\column{.5\textwidth}
+\begin{block}{Opcjonalne (jeśli starczy czasu)}
+\small
+\begin{enumerate}
+  \item Ręczne poprawki i blokowanie pozycji symboli
+  \item Modyfikacja parametrów algorytmu
+  \item Wskazywanie potencjalnych błędów we wzorze
+  \item Konwersja schemat $\leftrightarrow$ instrukcje tekstowe
+  \item Grupowanie elementów i wstawianie grup
+  \item Wizualizacja kolejności wykonywania
+\end{enumerate}
+\end{block}
+\end{columns}
+\vspace{0.5em}
+\end{frame}
+
+\begin{frame}{Wymagania funkcjonalne (historyjki użytkownika)}
+\small
+\begin{columns}[T]
+\column{.5\textwidth}
+\begin{description}\setlength\itemsep{2pt}
+  \item[US-01] Rozpoczęcie nowego wzoru
+  \item[US-02] Dodawanie oczka (klik w punkt wbicia)
+  \item[US-03] Usuwanie i edycja oczek
+  \item[US-04] Dodawanie wielu oczek, łączenie oczek
+  \item[US-05] Zmiana okrążenia / rzędu
+\end{description}
+\column{.5\textwidth}
+\begin{description}\setlength\itemsep{2pt}
+  \item[US-06] Cofanie i ponawianie operacji
+  \item[US-07] Przesuwanie i skalowanie widoku
+  \item[US-08] Automatyczne rozmieszczanie symboli
+  \item[US-09] Zapis i odczyt projektu
+  \item[US-10] Eksport do pliku graficznego
+\end{description}
+\end{columns}
+\vspace{0.6em}
+\begin{block}{Przykładowe kryterium akceptacji (US-08, Gherkin)}
+\scriptsize
+\textbf{Given} układ został przeliczony, \textbf{When} użytkownik ogląda schemat, \textbf{Then} każdy symbol jest skierowany podstawą ku oczku, w które jest wbity, proporcje H/W mieszczą się w granicach dla typu, a symbole nie nakładają się (na ile to możliwe).
+\end{block}
+\end{frame}
+
+\begin{frame}{Wymagania niefunkcjonalne (mierzalne)}
+\scriptsize
+\begin{tabular}{@{}p{2.6cm}p{10.4cm}@{}}
+\toprule
+\textbf{Kategoria} & \textbf{Wymaganie (wartości wstępne, do skorygowania po pomiarach prototypu)}\\
+\midrule
+Wydajność & P1: dodanie oczka widoczne w $\le$ 200 ms (p95) dla wzoru do 500 oczek; P2: pełne przeliczenie układu 500 oczek $\le$ 2 s; P3: $\ge$ 30 FPS podczas przeliczania; P4: LCP $\le$ 2,5 s\\
+Jakość układu & L1: 95\% symboli z proporcjami H/W w granicach; L2: nakładanie $\le$ 1\% łącznego pola; L3: determinizm przy stałym ziarnie (seed)\\
+Kompatybilność & C1: Chrome 155, Edge 155, Firefox 157, Safari 26 (stan na 19.10.2026); C2: używalność od 1280$\times$720\\
+Niezawodność & R1: zapis i odczyt zachowuje 100\% danych; R2: niepoprawny plik nie powoduje awarii; R3: autozapis co $\le$ 30 s\\
+Utrzymywalność & M1: pokrycie testami modelu i algorytmów $\ge$ 80\%\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Analiza SWOT}
+\scriptsize
+\begin{columns}[T]
+\column{.495\textwidth}
+\begin{block}{Mocne strony (S)}
+\begin{itemize}\setlength\itemsep{0pt}
+  \item Nowoczesny, dobrze udokumentowany stos (React, TypeScript, SVG)
+  \item Architektura z oddzielonym modelem, łatwa do testowania
+  \item Nacisk na UX, którego brakuje istniejącym narzędziom
+\end{itemize}
+\end{block}
+\begin{block}{Szanse (O)}
+\begin{itemize}\setlength\itemsep{0pt}
+  \item Nisza z małą liczbą narzędzi łączących układ automatyczny z edycją
+  \item Duża społeczność szydełkująca i rynek wzorów
+  \item Gotowe biblioteki (d3-force, WebCola)
+  \item Rozwój: instrukcje tekstowe, 3D, kalibracja
+  \item Rosnące zainteresowanie badawcze (prace 2022--2025)
+\end{itemize}
+\end{block}
+\column{.495\textwidth}
+\begin{block}{Słabe strony (W)}
+\begin{itemize}\setlength\itemsep{0pt}
+  \item Ograniczone doświadczenie z algorytmami układu grafów
+  \item Niepewne dane o geometrii oczek
+  \item Ograniczony czas, dwuosobowy zespół
+  \item Trudna obiektywna ocena „ładności” układu
+  \item Zależność dwóch części pracy od wspólnego interfejsu
+\end{itemize}
+\end{block}
+\begin{block}{Zagrożenia (T)}
+\begin{itemize}\setlength\itemsep{0pt}
+  \item Istniejące narzędzia mogą rozwinąć podobne funkcje
+  \item Brak standardu notacji utrudnia uniwersalność
+  \item Ograniczony dostęp do użytkowników testowych
+  \item Wynik może nie spełnić oczekiwań estetycznych
+  \item Zmiany wymagań ze strony promotora
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+
+% =============================================================================
+\section{Interfejs użytkownika}
+
+\begin{frame}{Prototyp edytora grafu wzoru}
+\begin{columns}[T]
+\column{.66\textwidth}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{img/screenshot1.png}
+\end{figure}
+\column{.32\textwidth}
+\footnotesize
+\begin{itemize}
+  \item Surowy edytor grafu: wierzchołki jako kółka z typem (\texttt{ch}, \texttt{sc}, \dots).
+  \item Kolor obrysu = warstwa; pierścień = bieżący wierzchołek.
+  \item Krawędzie: \lprev\ previous, \lins\ insert, \lslip\ slip stitch, \lsurr\ surrounding.
+  \item Cofnij / ponów, zapis JSON, eksport SVG.
+  \item \emph{Docelowo}: widok schematu z symbolami oczek.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Tryby edycji}
+\small
+\begin{tabular}{@{}p{3.2cm}p{5.2cm}p{4.5cm}@{}}
+\toprule
+\textbf{Tryb} & \textbf{Działanie użytkownika} & \textbf{Efekt w grafie}\\
+\midrule
+Wierzchołki & kliknięcie w puste miejsce (typ symbolu wybrany z palety) & nowy wierzchołek i krawędź \texttt{previous} do bieżącego; staje się bieżącym\\
+Wierzchołek \texttt{hole} & kliknięcie w puste miejsce & wierzchołek wirtualny, bez \texttt{previous}\\
+Krawędź: insert & przeciągnięcie od oczka do punktu wbicia & krawędź \texttt{insert}; bieżący bez zmian\\
+Krawędź: slip stitch & od bieżącego wierzchołka do celu & krawędź slip stitch; cel staje się bieżącym\\
+Krawędź: surrounding & od otworu do oczka na brzegu & krawędź \texttt{surrounding}\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.8em}
+{\small Niedozwolone operacje (np. wbicie łańcuszka, insert w punkt z przyszłości) są odrzucane z komunikatem o przyczynie, a wzór pozostaje bez zmian.}
+\end{frame}
+
+\begin{frame}{Układ automatyczny: przed i po}
+\begin{columns}[T]
+\column{.48\textwidth}
+\centering
+\screenshot{img/before.png}\\[2pt]
+{\small Pozycje ustawione ręcznie (kliknięcia)}
+\column{.48\textwidth}
+\centering
+\screenshot{img/after.png}\\[2pt]
+{\small Po automatycznym rozmieszczeniu}
+\end{columns}
+\end{frame}
+
+
+% =============================================================================
+\section{Architektura i technologie}
+
+\begin{frame}{Architektura logiczna}
+\begin{center}
+\begin{tikzpicture}[
+  m/.style={box,text width=31mm,minimum height=10mm,font=\scriptsize},
+  lab/.style={font=\tiny,fill=white,inner sep=1pt}]
+  \node[m,fill=lightgray] (ui) at (1.8,3.5) {\textbf{UI}\\edycja i wizualizacja};
+  \node[m,fill=lightgray] (kon) at (1.8,1.7) {\textbf{Kontroler}\\koordynacja, stan, historia};
+  \node[m,ultra thick] (mod) at (7.1,3.5) {\textbf{Model wzoru}\\graf, operacje, walidacja};
+  \node[m,fill=lightgray!60!white] (alg) at (7.1,1.7) {\textbf{Algorytmy}\\rozmieszczania};
+  \node[m,fill=lightgray!60!white] (ad) at (7.1,-0.1) {\textbf{Adapter}\\bibliotek};
+  \node[m,fill=lightgray!60!white] (bib) at (12.3,-0.1) {\textbf{Biblioteki}\\układu grafów};
+  \draw[->,thick] (ui) -- node[lab,right]{akcje użytkownika} (kon);
+  \draw[->,thick] (kon.north east) -- node[lab,sloped,above,pos=0.5]{operacje na wzorze} (mod.south west);
+  \draw[->,thick] (kon) -- node[lab,above]{obliczenie układu} (alg);
+  \draw[->,thick,dashed] (alg) -- node[lab,right]{odczyt wzoru} (mod);
+  \draw[->,thick] (alg) -- node[lab,right]{dane do obliczeń} (ad);
+  \draw[->,thick] (ad) -- node[lab,above]{API biblioteki} (bib);
+  \node[font=\scriptsize,anchor=west,align=left] at (0,-0.1) {\textbf{Moduł edytora:}\\UI, kontroler};
+\end{tikzpicture}
+\end{center}
+\small
+Model jest jedynym źródłem wiedzy o strukturze wzoru; zmiany wprowadza tylko kontroler, a moduł algorytmiczny (algorytmy, adapter) model \textbf{tylko czyta}. Adapter izoluje system od konkretnej biblioteki układu.
+\end{frame}
+
+\begin{frame}[fragile]{Warstwy, katalogi i kontrakt}
+\begin{columns}[T]
+\column{.47\textwidth}
+\small
+\textbf{Warstwy} (zależności tylko w dół):
+\begin{enumerate}\setlength\itemsep{1pt}
+  \item Prezentacja: komponenty React
+  \item Aplikacja: kontroler, stan, historia
+  \item Domena: model wzoru, algorytmy (czysty TypeScript)
+  \item Infrastruktura: Web Worker, adapter, File API
+\end{enumerate}
+\vspace{0.3em}
+\textbf{Katalogi:} \texttt{contracts/}, \texttt{model/}, \texttt{layout/}, \texttt{controller/}, \texttt{ui/}, \texttt{persist/}
+
+\vspace{0.3em}
+Model i układ nie zależą od UI ani od API przeglądarki, więc są testowalne niezależnie.
+\column{.5\textwidth}
+\textbf{Kontrakt modułu algorytmicznego}
+\begin{lstlisting}
+interface StitchPlacement {
+  x: number; y: number;
+  rotation: number;  // radians
+  sw: number; sh: number;  // scale
+}
+interface Layout {
+  placements: Readonly<
+    Record<StitchId, StitchPlacement>>;
+  bounds: { minX: number; minY: number;
+            maxX: number; maxY: number };
+}
+interface LayoutEngine {
+  computeLayout(p: Pattern,
+    options?: LayoutOptions
+  ): Promise<LayoutResult>;
+}
+\end{lstlisting}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Model danych i reguły}
+\scriptsize
+\begin{tabular}{@{}p{2.4cm}p{3.6cm}p{6.8cm}@{}}
+\toprule
+\textbf{Krawędź} & \textbf{Znaczenie} & \textbf{Reguła w modelu}\\
+\midrule
+\texttt{previous} & skąd wychodzi nić & z nowego wierzchołka do bieżącego; każdy wierzchołek poza pierwszym ma dokładnie jedną\\
+\texttt{insert} & w co wbite oczko, sposób wbicia & źródło: \texttt{sc, hdc, dc, tr}; cel utworzony \emph{wcześniej} (wyszydełkowalność); wiele wejść $=$ zwiększanie, wiele wyjść $=$ zmniejszanie\\
+\texttt{slip stitch} & połączenie bez przyrostu wysokości & wychodzi z bieżącego wierzchołka; cel zostaje bieżącym; nie prowadzi do otworu\\
+\texttt{surrounding} & otwór $\leftrightarrow$ oczka brzegu & od otworu do oczek utworzonych wcześniej; otwór nie ma \texttt{previous}\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.4em}
+\footnotesize
+\begin{itemize}
+  \item Wierzchołki: \texttt{ch, sc, hdc, dc, tr, mr, hole}; atrybuty: typ, warstwa, numer porządkowy; stan: bieżący wierzchołek i bieżąca warstwa.
+  \item \textbf{Zmiany względem Seitz i in.:} połączenia tylko w krawędziach (bez duplikacji w węzłach), \textbf{pozycje poza modelem} (układ liczy moduł algorytmiczny), numer porządkowy i kursor upraszczają edycję.
+  \item Operacje to czyste funkcje zwracające nowy wzór albo opis błędu (\texttt{Result}), co daje proste cofanie i ponawianie.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Komunikacja i wydajność}
+\begin{itemize}
+  \item Aplikacja działa \textbf{w całości po stronie klienta} (brak serwera i protokołów sieciowych).
+  \item UI $\leftrightarrow$ kontroler: akcje i subskrypcje stanu; przerenderowują się tylko dotknięte komponenty.
+  \item Kontroler $\leftrightarrow$ model: synchroniczne wywołania czystych funkcji; nowa wersja wzoru trafia do historii.
+  \item Kontroler $\leftrightarrow$ moduł algorytmiczny, dwa tryby:
+  \begin{itemize}
+    \item wstępne położenie nowego wierzchołka: synchronicznie, bez ruszania pozostałych,
+    \item pełne przeliczenie: na żądanie, \textbf{asynchronicznie w Web Workerze}, z identyfikatorem żądania (odpowiedzi nieaktualne są pomijane).
+  \end{itemize}
+  \item Cel: interfejs responsywny podczas przeliczania (NFR-P3: $\ge$ 30 FPS).
+  \item \textbf{Stan prototypu:} przeliczanie w głównym wątku, Web Worker w planie.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Stos technologiczny}
+\scriptsize
+\begin{tabular}{@{}p{2.8cm}p{4.5cm}p{5.5cm}@{}}
+\toprule
+\textbf{Obszar} & \textbf{Wybór} & \textbf{Rozważane alternatywy}\\
+\midrule
+Platforma & aplikacja webowa (bez instalacji) & aplikacja desktopowa: WPF, Avalonia, Electron\\
+Framework i język & React + TypeScript & Vue, JavaScript\\
+Renderowanie & SVG (każdy symbol osobnym elementem) & Canvas (Konva)\\
+Stan aplikacji & Jotai  & Zustand, Redux Toolkit, Context\\
+Narzędzie budowania & Vite & Webpack\\
+Style & Tailwind CSS & Bootstrap\\
+Silnik układu & d3-force / WebCola za adapterem & własna implementacja, cytoscape.js\\
+Testy & Vitest, Testing Library, Playwright & Jest\\
+Eksport PDF & jsPDF + svg2pdf & pdfkit, puppeteer\\
+Repozytorium i CI & GitHub + GitHub Actions & GitLab CI\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Strategia testów}
+\begin{columns}[T]
+\column{.42\textwidth}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[draw,thick,minimum width=1.6cm,minimum height=8mm,fill=lightgray!40] (a) at (0,3) {End-to-end};
+  \node[draw,thick,minimum width=2.7cm,minimum height=8mm,fill=lightgray!60] (b) at (0,2.1) {Komponenty};
+  \node[draw,thick,minimum width=3.8cm,minimum height=8mm,fill=lightgray!80] (c) at (0,1.2) {Integracyjne};
+  \node[draw,thick,minimum width=4.9cm,minimum height=8mm,fill=lightgray] (d) at (0,0.3) {Jednostkowe};
+\end{tikzpicture}
+\end{center}
+\column{.55\textwidth}
+\small
+\begin{itemize}\setlength\itemsep{3pt}
+  \item \textbf{Jednostkowe} (Vitest): model wzoru, układ, geometria krawędzi, zapis i eksport.
+  \item \textbf{Integracyjne}: prawdziwy store (akcje, undo/redo, zapis $\to$ odczyt, przeliczanie układu).
+  \item \textbf{Komponentów} (Testing Library, jsdom): płótno, panel, aplikacja.
+  \item \textbf{End-to-end} (Playwright): 16 scenariuszy w Chromium, Firefox i WebKit (48 uruchomień), w tym zapis i wczytanie (NFR-R1) oraz uszkodzony plik (NFR-R2).
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Algorytmy force-directed}
+
+\begin{frame}{Algorytmy force-directed: idea}
+\begin{columns}[T]
+\column{.5\textwidth}
+\small
+\begin{itemize}
+  \item \textbf{Cel:} narysować graf tak, by układ \emph{odzwierciedlał jego strukturę}.
+  \item \textbf{Analogia fizyczna:} wierzchołki to naładowane kulki, krawędzie to sprężyny.
+  \item \textbf{Siły:} sprężyny przyciągają połączone wierzchołki, a wszystkie pary się odpychają.
+  \item \textbf{Algorytm:} iteracyjnie przesuwamy wierzchołki, aż układ zbliży się do minimum \emph{energii} (równowagi sił).
+  \item \textbf{Zalety:} ogólność, intuicyjność, brak ręcznych pozycji. \textbf{Wady:} lokalne minima, koszt dla dużych grafów.
+\end{itemize}
+\column{.47\textwidth}
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+  \node[vert] (a) at (0,2.3) {};
+  \node[vert] (b) at (2.8,2.3) {};
+  \draw[decorate,decoration={coil,aspect=0.5,segment length=2mm,amplitude=1.4mm}] (a.east) -- (b.west);
+  \node[font=\scriptsize,above] at (1.4,2.7) {przyciąganie wzdłuż krawędzi};
+  \node[vert] (c) at (0.7,0.5) {};
+  \node[vert] (d) at (2.1,0.5) {};
+  \draw[->,thick] (c.west) -- ++(-0.7,0);
+  \draw[->,thick] (d.east) -- ++(0.7,0);
+  \node[font=\scriptsize,below] at (1.4,0) {odpychanie wszystkich par};
+\end{tikzpicture}\\[6pt]
+\begin{tikzpicture}[scale=0.5,every node/.style={vert,minimum size=4mm}]
+  \node (1) at (0,0) {}; \node (2) at (2,1.2) {}; \node (3) at (0.2,1.3) {}; \node (4) at (2.1,-0.2) {}; \node (5) at (0.8,-0.9) {};
+  \draw (1)--(2)--(3)--(4)--(5);
+\end{tikzpicture}
+\hspace{0.4cm}$\Rightarrow$\hspace{0.4cm}
+\begin{tikzpicture}[scale=0.5,every node/.style={vert,minimum size=4mm}]
+  \node (1) at (0,0) {}; \node (2) at (1.5,0.5) {}; \node (3) at (3,0.6) {}; \node (4) at (4.5,0.5) {}; \node (5) at (6,0) {};
+  \draw (1)--(2)--(3)--(4)--(5);
+\end{tikzpicture}\\
+{\scriptsize start (splątany)\hspace{2.2cm}po relaksacji}
+\end{center}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Rodziny metod układu siłowego}
+\scriptsize
+\begin{tabular}{@{}p{2.9cm}p{3.5cm}p{3.0cm}p{3.0cm}@{}}
+\toprule
+\textbf{Metoda} & \textbf{Idea} & \textbf{Zalety} & \textbf{Wady}\\
+\midrule
+Spring embedder (Eades 1984; Fruchterman--Reingold 1991) & sprężyny na krawędziach, odpychanie wszystkich par & proste, szybkie, intuicyjne & lokalne minima, wrażliwość na parametry\\
+Kamada--Kawai (1989), stress majorization (Gansner i in. 2004) & odległości na rysunku dążą do odległości grafowych (minimalizacja „stressu”) & uwzględnia strukturę globalną, dobra zbieżność & czas i pamięć $O(n^2)$, wymaga odległości w grafie\\
+Symulacja siłowa (d3-force) & siły (link, many-body, center, collide) całkowane w czasie & animacja, łatwa integracja w JS & wynik zależy od parametrów i liczby kroków\\
+Układ z ograniczeniami (WebCola, Dwyer 2009) & stress + ograniczenia (separacja, nienakładanie) & dodatkowe ograniczenia geometryczne & bardziej złożona konfiguracja\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Jak wykorzystujemy je w projekcie}
+\begin{center}
+\begin{tikzpicture}[node distance=7mm,box/.append style={text width=30mm,minimum height=11mm,font=\footnotesize}]
+  \node[box] (g) {Graf wzoru\\wierzchołki i krawędzie};
+  \node[box,right=of g,fill=lightgray] (e) {\texttt{LayoutEngine}\\algorytm rozmieszczania};
+  \node[box,right=of e] (l) {Układ\\pozycje $(x,y)$, obrót, skala};
+  \draw[->,thick] (g) -- (e);
+  \draw[->,thick] (e) -- (l);
+  \draw[->,thick,dashed] (l.south) to[bend left=25] node[below,font=\tiny]{poprzedni układ jako start} (e.south);
+\end{tikzpicture}
+\end{center}
+\small
+\begin{itemize}
+  \item \textbf{Nowy wierzchołek:} wstępne położenie bez ruszania reszty; \textbf{pełne przeliczenie} na żądanie lub po każdej zmianie.
+  \item \textbf{Start od poprzedniego układu} ogranicza „skakanie” wzoru, które utrudniało pracę uczestnikom badań Seitz i in.
+  \item \textbf{Cele jakościowe:} proporcje H/W symboli, brak nakładania, orientacja ku punktowi wbicia, determinizm (NFR-L1--L3).
+  \item \textbf{Wymienność:} adapter pozwala porównać własną implementację z d3-force i WebCola.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Stress majorization}
+\begin{block}{Funkcja celu (stress)}
+\[
+\sigma(X)=\sum_{i<j} w_{ij}\bigl(\lVert x_i-x_j\rVert-d_{ij}\bigr)^2,
+\qquad d_{ij}=L\cdot \operatorname{dist}_G(i,j),\quad w_{ij}=d_{ij}^{-2}
+\]
+\end{block}
+\small\setlength\itemsep{1pt}
+\begin{itemize}\setlength\itemsep{1pt}
+  \item $x_i\in\mathbb{R}^2$: pozycja wierzchołka; $\operatorname{dist}_G$: długość najkrótszej ścieżki w grafie; $L$: docelowa długość krawędzi.
+  \item Wagi $d_{ij}^{-2}$ \textbf{wzmacniają} bliskich sąsiadów: krawędzie dostają długość bliską $L$, a struktura globalna odpowiada odległościom w grafie.
+  \item \textbf{Minimalizacja:} iteracyjna majoryzacja (SMACOF; de Leeuw 1977). Wariant lokalny (Gauss--Seidel) przesuwa po kolei każdy wierzchołek:
+\end{itemize}
+\vspace{-0.6em}
+\[
+x_i \leftarrow \frac{\sum_{j\ne i} w_{ij}\Bigl(x_j + d_{ij}\,\dfrac{x_i-x_j}{\lVert x_i-x_j\rVert}\Bigr)}{\sum_{j\ne i} w_{ij}}
+\]
+\end{frame}
+
+\begin{frame}{Implementacja w prototypie}
+\begin{columns}[T]
+\column{.58\textwidth}
+\small
+\begin{enumerate}\setlength\itemsep{2pt}
+  \item Odległości $d_{ij}=L\cdot\operatorname{dist}_G(i,j)$: BFS z każdego wierzchołka po grafie nieskierowanym (rodzaj krawędzi nie ma wagi).
+  \item Pozycje startowe: poprzedni układ.
+  \item Powtarzaj (maks.\ 300 razy): dla każdego $i$ zastosuj wzór na $x_i$ i zapamiętaj największe przesunięcie.
+  \item Stop, gdy największe przesunięcie $<0{,}05$.
+  \item Bez poprzedniego układu: wyśrodkuj wynik w $(0,0)$.
+\end{enumerate}
+\column{.4\textwidth}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Parametr} & \textbf{Wartość}\\
+\midrule
+$L$ & 50 jednostek\\
+maks.\ iteracji & 300\\
+próg zbieżności & $0{,}05$\\
+niespójne części & $d=(D_{\max}+1)\,L$\\
+determinizm & tak (bez losowości)\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\textbf{Złożoność:} BFS $O(n(n+m))$, iteracja $O(n^2)$, pamięć $O(n^2)$. Zgodność z NFR-P2 (500 oczek $\le$ 2 s) \emph{do zweryfikowania benchmarkiem}.
+\end{columns}
+\end{frame}
+
+\begin{frame}{Ograniczenia i dalsze kroki algorytmiczne}
+\begin{columns}[T]
+\column{.5\textwidth}
+\begin{block}{Ograniczenia obecnego układu}
+\small
+\begin{itemize}\setlength\itemsep{1pt}
+  \item Wszystkie krawędzie mają tę samą długość docelową (np. wachlarz oczek wbitych w jeden punkt jest ściśnięty).
+  \item Brak orientacji symboli i proporcji H/W (pola \texttt{rotation}, \texttt{sw}, \texttt{sh} są zarezerwowane w kontrakcie).
+  \item Brak usuwania nakładania.
+  \item Lokalne minima; start od poprzedniego układu pomaga, ale nie gwarantuje optimum.
+  \item Czas i pamięć $O(n^2)$.
+\end{itemize}
+\end{block}
+\column{.5\textwidth}
+\begin{block}{Plan}
+\small
+\begin{itemize}\setlength\itemsep{1pt}
+  \item Wagi i długości zależne od rodzaju krawędzi i typu oczka.
+  \item Ograniczenia geometryczne (np. WebCola): okrążenia, otwory, nienakładanie.
+  \item Orientacja i skalowanie symboli względem punktu wbicia.
+  \item Porównanie z d3-force.
+  \item Metryki jakości (NFR-L1--L3) i ewaluacja na rzeczywistych schematach.
+  \item Web Worker i pomiary wydajności.
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Podsumowanie}
+
+\begin{frame}{Stan realizacji}
+\begin{columns}[T]
+\column{.5\textwidth}
+\begin{block}{Zrealizowane}
+\small
+\begin{itemize}\setlength\itemsep{1pt}
+  \item Model grafu wzoru z regułami (wierzchołki \texttt{ch, sc, hdc, dc, tr, mr, hole}; krawędzie \texttt{previous, insert, slip stitch, surrounding})
+  \item Edytor grafu: tryby edycji, przeciąganie, zoom i przesuwanie widoku
+  \item Cofnij / ponów, zapis i odczyt JSON z walidacją, eksport SVG
+  \item Układ stress majorization (ręcznie i po każdej zmianie)
+  \item Testy: jednostkowe, integracyjne, komponentów, end-to-end (3 przeglądarki)
+\end{itemize}
+\end{block}
+\column{.5\textwidth}
+\begin{block}{Do zrobienia}
+\small
+\begin{itemize}\setlength\itemsep{1pt}
+  \item Zaznaczanie i usuwanie dowolnych elementów (US-03); wybór elementu startowego (US-01); sposób wbicia na krawędzi insert
+  \item Web Worker, autozapis, eksport PNG / JPEG / PDF
+  \item Widok schematu z symbolami (orientacja, proporcje H/W)
+  \item Metryki jakości układu i ewaluacja; kolejne algorytmy
+  \item Funkcje opcjonalne (blokowanie pozycji, parametry algorytmu, instrukcje tekstowe)
+\end{itemize}
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Podsumowanie}
+\begin{itemize}
+  \item \textbf{Problem:} tworzenie i modyfikowanie schematów szydełkowych wymaga dziś ręcznego rozmieszczania symboli.
+  \item \textbf{Rozwiązanie:} wzór jako graf skierowany (Seitz i in.) oraz automatyczny układ siłowy, oddzielone od siebie w architekturze.
+  \item \textbf{Wkład inżynierski:} dobór, integracja i dostosowanie istniejących metod do interaktywnego edytora, z testowalną, modułową architekturą.
+  \item \textbf{Prototyp:} działający edytor grafu z układem stress majorization, zapisem, eksportem i pełnym zestawem testów.
+  \item \textbf{Kryterium oceny:} czy poprawny schemat powstaje szybciej niż ręcznie, a układ jest czytelny i stabilny.
+\end{itemize}
+\vfill
+\begin{center}\Large Dziękujemy za uwagę. Pytania?\end{center}
+\end{frame}
+
+\begin{frame}{Literatura}
+\scriptsize
+\begin{thebibliography}{99}
+\bibitem{seitz} K. Seitz, P. Rein, J. Lincke, R. Hirschfeld. \emph{Digital Crochet: Toward a Visual Language for Pattern Description}. Onward!\ '22, ACM, 2022.
+\bibitem{greer} E. Greer, D. Mould. \emph{Modeling Crochet Patterns with a Force-directed Graph Layout}. Eurographics, 2025.
+\bibitem{amigo} M. Edelstein, H. Peleg, S. Itzhaky, M. Ben-Chen. \emph{AmiGo: Computational Design of Amigurumi Crochet Patterns}. SCF, 2022.
+\bibitem{cp} S. Stassev. \emph{CrochetPARADE: Crochet Pattern Renderer, Analyzer, and DEbugger}. GitHub.
+\bibitem{eades} P. Eades. \emph{A heuristic for graph drawing}. Congressus Numerantium 42, 1984.
+\bibitem{kk} T. Kamada, S. Kawai. \emph{An algorithm for drawing general undirected graphs}. Information Processing Letters 31(1), 1989.
+\bibitem{fr} T. Fruchterman, E. Reingold. \emph{Graph drawing by force-directed placement}. Software: Practice and Experience 21(11), 1991.
+\bibitem{gkn} E. Gansner, Y. Koren, S. North. \emph{Graph drawing by stress majorization}. Graph Drawing (GD 2004), LNCS 3383.
+\bibitem{dw} T. Dwyer. \emph{Scalable, versatile and simple constrained graph layout}. Computer Graphics Forum 28(3), 2009.
+\bibitem{ll} J. de Leeuw. \emph{Applications of convex analysis to multidimensional scaling}. 1977.
+\end{thebibliography}
+\end{frame}
+
+\end{document}
