@@ -113,7 +113,7 @@
 	Przyjęto klasyczną piramidę testów z naciskiem na szybkie, deterministyczne testy niskopoziomowe:
 	
 	\begin{itemize}
-		\item \textbf{Testy jednostkowe (najliczniejsze)} -- izolowane funkcje modelu (\texttt{pattern.ts}), geometrii krawędzi, metryk jakości układu i silników rozmieszczania. Brak DOM, brak Reacta. Czas wykonania całego zestawu $<1$\,s.
+		\item \textbf{Testy jednostkowe (najliczniejsze)} -- izolowane funkcje modelu (\texttt{pattern.ts}), geometrii krawędzi, metryk jakości układu i silników rozmieszczania. Brak DOM, brak Reacta. Czas wykonania całego zestawu $<10$\,s.
 		\item \textbf{Testy integracyjne} -- współpraca Jotai z modelem i modułem rozmieszczania, uruchamiana na izolowanym magazynie stanu. Weryfikują historię operacji, propagację błędów walidacji oraz odrzucanie nieaktualnych wyników.
 		\item \textbf{Testy komponentów} -- renderowanie i interakcje w \texttt{jsdom} z wykorzystaniem Testing Library. Sprawdzają, czy UI reaguje na akcje użytkownika zgodnie z kontraktem kontrolera.
 		\item \textbf{Testy end-to-end (najmniej liczne)} -- pełna ścieżka w Chromium, Firefox i WebKit (Playwright). Obejmują scenariusze odpowiadające kluczowym User Stories.
