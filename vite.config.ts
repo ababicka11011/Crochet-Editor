@@ -14,6 +14,7 @@ export default defineConfig(({ command, isPreview }) => ({
     coverage: {
       provider: 'istanbul',
       reporter: ['text', 'html', 'lcov'],
+      thresholds: { lines: 80 },
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'src/**/*.test.{ts,tsx}',
@@ -21,6 +22,7 @@ export default defineConfig(({ command, isPreview }) => ({
         'src/utils/test-utils.ts',
         'src/main.tsx',             // tylko montowanie aplikacji
         'src/layout/layout.worker.ts', // klej z przeglądarką, sprawdzany w E2E
+        'src/ui/test-helpers.tsx', // helper do testów UI, nie jest częścią logiki
         'src/**/*.d.ts',
       ],
     },
