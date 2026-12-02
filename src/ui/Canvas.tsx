@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as RPointerEvent } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
-  addEdgeAtom, addStitchAtom, addStitchIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, 
+  addEdgeAtom, addVertexAtom, addVertexIntoAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, showDeformationsAtom, 
   toolAtom, createSpaceAtom, drawSymbolsAtom
 } from '../controller/store';
 import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
@@ -24,8 +24,8 @@ export function Canvas() {
   const tool = useAtomValue(toolAtom);
   const showDeformations = useAtomValue(showDeformationsAtom);
   const drawSymbols = useAtomValue(drawSymbolsAtom);
-  const addStitch = useSetAtom(addStitchAtom);
-  const addStitchInto = useSetAtom(addStitchIntoAtom);
+  const addVertex = useSetAtom(addVertexAtom);
+  const addVertexInto = useSetAtom(addVertexIntoAtom);
   const addEdge = useSetAtom(addEdgeAtom);
   const move = useSetAtom(moveNodeAtom);
   const endMove = useSetAtom(endMoveAtom);
@@ -121,7 +121,7 @@ export function Canvas() {
     if (p && !p.moved) {
       if (tool === 'vertex') {
         const w = toWorld(e.clientX, e.clientY);
-        addStitch({ x: w.x, y: w.y });
+        addVertex({ x: w.x, y: w.y });
       } else {
         setPending(null);
       }
@@ -251,7 +251,7 @@ export function Canvas() {
                   e.stopPropagation();
                   setPending(null);
                   if (tool === 'surrounding') createSpace({ from: s.id, to: s.id });
-                  else addStitchInto(s.id);
+                  else addVertexInto(s.id);
                 }}
               >
                 <title>{`${s.type} #${s.order + 1}, warstwa ${s.layer}${

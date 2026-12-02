@@ -6,7 +6,7 @@ import type { Pattern, StitchType } from '../model';
 import type { Result } from '../contracts/Result.ts';
 import { finalizeLayout, layoutFromPositions, placeNewStitches } from '../layout/layoutUtils';
 import { emptyLayout, withPlacement } from '../layout/layoutUtils';
-import { addEdge, addStitch, createSpace, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
+import { addEdge, addVertex, createSpace, emptyPattern, removeLastStitch, startNewLayer } from '../model/pattern';
 import { parseProject } from '../persist/projectFile';
 import { WorkerLayoutEngine } from '../layout/engines/workerLayoutEngine';
 import { stitchesBetween } from '../model/patternQueries.ts';
@@ -95,10 +95,10 @@ export const setAutoLayoutAtom = atom(null, (get, set, on: boolean) => {
   maybeRelayout(get, set);
 });
 
-export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
+export const addVertexAtom = atom(null, (get, set, pos?: { x: number; y: number }) => {
   const h = get(historyAtom);
   const type = get(selectedTypeAtom);
-  const r = addStitch(h.present.pattern, get(selectedTypeAtom));
+  const r = addVertex(h.present.pattern, get(selectedTypeAtom));
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
   const id = r.value.cursor;
   if (!id) return;
@@ -122,9 +122,9 @@ export const addStitchAtom = atom(null, (get, set, pos?: { x: number; y: number 
 });
 
 /** Dodaje oczko wybranego typu wbite w `targetId` - jedna zmiana w historii. */
-export const addStitchIntoAtom = atom(null, (get, set, targetId: string) => {
+export const addVertexIntoAtom = atom(null, (get, set, targetId: string) => {
   const h = get(historyAtom);
-  const r1 = addStitch(h.present.pattern, get(selectedTypeAtom));
+  const r1 = addVertex(h.present.pattern, get(selectedTypeAtom));
   if (!r1.ok) return void set(statusAtom, { kind: 'error', text: r1.error });
   const newId = r1.value.cursor!;
 

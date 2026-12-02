@@ -1,10 +1,15 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import tailwindcss from '@tailwindcss/vite';
+import { defineConfig } from 'vitest/config'
+import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
 // '/' is for local run/testing and '/Crochet-Editor/' is for Github Pages build
 export default defineConfig(({ command, isPreview }) => ({
   plugins: [react(), tailwindcss()],
-  base: command === 'build' || isPreview ? '/Crochet-Editor/' : '/'
-}))
+  base: command === 'build' || isPreview ? '/Crochet-Editor/' : '/',
+  test: {
+    coverage: {
+      provider: 'istanbul',
+    },
+  },
+}));

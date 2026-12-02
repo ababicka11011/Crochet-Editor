@@ -18,7 +18,7 @@ export function emptyPattern(): Pattern {
  * Dodaje wierzchołek wraz z krawędzią `previous` do bieżącego wierzchołka;
  * nowy wierzchołek staje się bieżącym.
  */
-export function addStitch(p: Pattern, type: StitchType): Result<Pattern> {
+export function addVertex(p: Pattern, type: StitchType): Result<Pattern> {
   if (!p.cursor && type !== 'ch' && type !== 'mr') {
     return err('Wzór zaczyna się od łańcuszka (ch) lub magicznego kółka (mr).');
   }
