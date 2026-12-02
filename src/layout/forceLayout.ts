@@ -1,50 +1,8 @@
-import type {
-  Layout, LayoutEngine, LayoutOptions, LayoutResult, Pattern, StitchId, StitchPlacement,
-} from '../contracts';
+import type { Pattern, StitchId } from '../model';
+import type { StitchPlacement, Layout, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
+import { computeBounds } from './layoutUtils.ts';
+import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
 
-export function computeBounds(pl: Readonly<Record<StitchId, StitchPlacement>>): Layout['bounds'] {
-  const all = Object.values(pl);
-  if (all.length === 0) return { minX: -50, minY: -50, maxX: 50, maxY: 50 };
-  const pad = 30;
-  return {
-    minX: Math.min(...all.map((p) => p.x)) - pad,
-    minY: Math.min(...all.map((p) => p.y)) - pad,
-    maxX: Math.max(...all.map((p) => p.x)) + pad,
-    maxY: Math.max(...all.map((p) => p.y)) + pad,
-  };
-}
-
-export const emptyLayout = (): Layout => ({ placements: {}, bounds: computeBounds({}) });
-
-export function withPlacement(layout: Layout, id: StitchId, pos: { x: number; y: number }): Layout {
-  const old = layout.placements[id];
-  const placements = {
-    ...layout.placements,
-    [id]: {
-      x: pos.x,
-      y: pos.y,
-      rotation: old?.rotation ?? 0,
-      sw: old?.sw ?? 1,
-      sh: old?.sh ?? 1,
-    },
-  };
-  return { placements, bounds: computeBounds(placements) };
-}
-
-export function layoutFromPositions(
-  p: Pattern,
-  positions: Record<string, { x: number; y: number }> | null,
-): Layout {
-  const placements: Record<StitchId, StitchPlacement> = {};
-  let missing = false;
-  for (const id of Object.keys(p.stitches)) {
-    const q = positions?.[id];
-    if (q) placements[id] = { x: q.x, y: q.y, rotation: 0, sw: 1, sh: 1 };
-    else missing = true;
-  }
-  const layout = { placements, bounds: computeBounds(placements) };
-  return missing ? forceLayout(p, layout) : layout;
-}
 
 /**
  * Stress majorization (SMACOF, wersja Gaussa-Seidela): docelowa odległość między wierzchołkami
@@ -52,44 +10,44 @@ export function layoutFromPositions(
  * Iteruje do zbieżności, więc wynik jest układem docelowym; start od `prev` (ręczne pozycje).
  */
 export function forceLayout(p: Pattern, prev?: Layout, maxIter = 300): Layout {
-  const EDGE_LEN = 50;
   const ordered = Object.values(p.stitches).sort((a, b) => a.order - b.order);
   const n = ordered.length;
-  if (n === 0) return emptyLayout();
 
   const index = new Map(ordered.map((s, i) => [s.id, i]));
-  const adj: number[][] = ordered.map(() => []);
+  const adj: { to: number; w: number }[][] = ordered.map(() => []);
   for (const e of p.edges) {
     const a = index.get(e.from);
     const b = index.get(e.to);
     if (a === undefined || b === undefined) continue;
-    adj[a]!.push(b);
-    adj[b]!.push(a);
+    const w = targetDistance(e, p);          // jednostki modelu, > 0
+    adj[a]!.push({ to: b, w });
+    adj[b]!.push({ to: a, w });
   }
 
   // Odległości grafowe (BFS z każdego wierzchołka).
   const D = new Float64Array(n * n);
-  let maxD = 1;
-  for (let s = 0; s < n; s++) {
-    const dist = new Array<number>(n).fill(-1);
-    dist[s] = 0;
-    const queue = [s];
-    for (let h = 0; h < queue.length; h++) {
-      const u = queue[h]!;
-      for (const v of adj[u]!) {
-        if (dist[v] === -1) {
-          dist[v] = dist[u]! + 1;
-          queue.push(v);
-        }
-      }
+let maxD = 1;
+for (let s = 0; s < n; s++) {
+  const dist = new Float64Array(n).fill(Infinity);
+  const done = new Uint8Array(n);
+  dist[s] = 0;
+  for (let k = 0; k < n; k++) {
+    let u = -1;
+    for (let v = 0; v < n; v++) {
+      if (!done[v] && (u < 0 || dist[v]! < dist[u]!)) u = v;
     }
-    for (let t = 0; t < n; t++) {
-      const d = dist[t]!;
-      D[s * n + t] = d;
-      if (d > maxD) maxD = d;
+    if (dist[u]! === Infinity) break;     // reszta nieosiągalna
+    done[u] = 1;
+    for (const { to, w } of adj[u]!) {
+      if (dist[u]! + w < dist[to]!) dist[to] = dist[u]! + w;
     }
   }
-  for (let k = 0; k < D.length; k++) if (D[k]! < 0) D[k] = maxD + 1; // niespójne części
+  for (let t = 0; t < n; t++) {
+    D[s * n + t] = dist[t]!;
+    if (dist[t]! !== Infinity && dist[t]! > maxD) maxD = dist[t]!;
+  }
+}
+for (let k = 0; k < D.length; k++) if (D[k]! === Infinity) D[k] = maxD + 1; // niespójne części
 
   const x: number[] = [];
   const y: number[] = [];
@@ -143,6 +101,9 @@ export function forceLayout(p: Pattern, prev?: Layout, maxIter = 300): Layout {
 
 /** Wbudowany silnik układu. Moduł algorytmiczny podmienia go własną implementacją LayoutEngine. */
 export class ForceLayoutEngine implements LayoutEngine {
+  id = "smacof";
+  name = 'Force Layout Engine';
+
   async computeLayout(p: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
     return { ok: true, layout: forceLayout(p, options?.previous), diagnostics: {} };
   }

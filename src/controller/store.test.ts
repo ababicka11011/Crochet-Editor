@@ -1,13 +1,16 @@
 import { createStore } from 'jotai';
-import { describe, expect, it } from 'vitest';
-import type { StitchType } from '../contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { StitchType } from '../model';
 import { serializeProject } from '../persist/projectFile';
 import {
-  addEdgeAtom, addVertexAtom, canRedoAtom, canUndoAtom, dirtyAtom, endMoveAtom, historyAtom,
+  addEdgeAtom, addVertexAtom, canRedoAtom, canUndoAtom, dirtyAtom, endMoveAtom, engineAtom, engineIdAtom, engineListAtom, historyAtom,
   layoutAtom, loadProjectAtom, moveNodeAtom, newLayerAtom, newPatternAtom, patternAtom,
-  recomputeLayoutAtom, redoAtom, removeLastAtom, selectedTypeAtom, setAutoLayoutAtom, statusAtom,
+  recomputeLayoutAtom, redoAtom, removeLastAtom, selectedTypeAtom, selectEngineAtom, setAutoLayoutAtom, statusAtom,
   toolAtom, undoAtom,
 } from './store';
+import { DEFAULT_ENGINE_ID, ENGINES, type LayoutResult } from '../contracts/Layout';
+import { WorkerLayoutEngine } from '../layout/workerLayoutEngine';
+import { layoutOf } from '../utils/test-utils';
 
 type Store = ReturnType<typeof createStore>;
 
@@ -281,5 +284,191 @@ describe('układ automatyczny', () => {
     expect(store.get(statusAtom).kind).toBe('ok');
     store.set(undoAtom);
     expect(distance(store, 's0', 's1')).toBeCloseTo(10, 5);
+  });
+});
+
+describe('silniki układu', () => {
+  /** Obietnica rozwiązywana ręcznie - do symulowania obliczeń, które kończą się później. */
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => { resolve = r; });
+    return { promise, resolve };
+  }
+
+  const otherEngineId = () => ENGINES.find((e) => e.id !== DEFAULT_ENGINE_ID)!.id;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('w rejestrze są co najmniej dwa silniki (założenie testów zmiany silnika)', () => {
+    expect(ENGINES.length).toBeGreaterThanOrEqual(2);
+  });
+
+  describe('recomputeLayoutAtom i relayoutAtom', () => {
+    it('przeliczenie zlecone tuż po zmianie silnika nie jest odrzucane', async () => {
+      const first = deferred<LayoutResult>();
+      const second = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout')
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      store.set(selectEngineAtom, otherEngineId());          // A
+      const recompute = store.set(recomputeLayoutAtom);      // B
+      first.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [30, 0] }) });
+      second.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [50, 0] }) });
+      await recompute;
+
+      expect(store.get(statusAtom).text).toBe('Układ przeliczony.');
+      expect(distance(store, 's0', 's1')).toBeCloseTo(50, 5);
+    });
+
+    it('„Rozmieść automatycznie”: wynik dla wzoru zmienionego w trakcie jest odrzucany', async () => {
+      const pending = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout').mockReturnValueOnce(pending.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      const recompute = store.set(recomputeLayoutAtom);       // obliczenia trwają
+      expect(store.get(statusAtom).kind).toBe('busy');
+
+      addAt(store, 'ch', 20, 0);                              // w międzyczasie nowa akcja
+      const past = pastLen(store);
+      const present = store.get(historyAtom).present;
+
+      pending.resolve({ ok: true, layout: layoutOf({ s0: [500, 500], s1: [600, 500] }) });
+      await recompute;
+
+      expect(store.get(statusAtom)).toEqual({
+        kind: 'ok', text: 'Wzór zmieniono w trakcie - wynik odrzucono.',
+      });
+      expect(store.get(historyAtom).present).toBe(present);   // stan bez zmian
+      expect(pastLen(store)).toBe(past);                      // brak nowego kroku historii
+      expect(pos(store, 's0')).toMatchObject({ x: 0, y: 0 });
+      expect(ids(store)).toEqual(['s0', 's1', 's2']);         // dodane oczko zostało
+    });
+
+    it('„Rozmieść automatycznie”: wynik jest odrzucany także po ręcznym przesunięciu oczka', async () => {
+      const pending = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout').mockReturnValueOnce(pending.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      const recompute = store.set(recomputeLayoutAtom);
+      store.set(moveNodeAtom, { id: 's1', x: 40, y: 15 });
+      store.set(endMoveAtom);
+
+      pending.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [50, 0] }) });
+      await recompute;
+
+      expect(store.get(statusAtom).text).toBe('Wzór zmieniono w trakcie - wynik odrzucono.');
+      expect(pos(store, 's1')).toMatchObject({ x: 40, y: 15 });   // przesunięcie nie zostało nadpisane
+    });
+  });
+
+  describe('engineListAtom i engineIdAtom', () => {
+    it('lista zawiera id i nazwy wszystkich silników w kolejności rejestru', () => {
+      const store = createStore();
+      expect(store.get(engineListAtom)).toEqual(ENGINES.map(({ id, name }) => ({ id, name })));
+    });
+
+    it('domyślnie wybrany jest silnik domyślny', () => {
+      expect(createStore().get(engineIdAtom)).toBe(DEFAULT_ENGINE_ID);
+    });
+  });
+
+  describe('engineAtom', () => {
+    it('zwraca silnik o wybranym id i nazwie z rejestru', () => {
+      const store = createStore();
+      const id = otherEngineId();
+      store.set(engineIdAtom, id);
+      const engine = store.get(engineAtom);
+      expect(engine.id).toBe(id);
+      expect(engine.name).toBe(ENGINES.find((e) => e.id === id)!.name);
+    });
+
+    it('dla tego samego id zwraca ten sam obiekt', () => {
+      const store = createStore();
+      const a = store.get(engineAtom);
+      store.set(engineIdAtom, otherEngineId());
+      store.set(engineIdAtom, DEFAULT_ENGINE_ID);
+      expect(store.get(engineAtom)).toBe(a);
+    });
+
+    it('nieznane id: pierwszy silnik z rejestru', () => {
+      const store = createStore();
+      store.set(engineIdAtom, 'nie-ma-takiego');
+      expect(store.get(engineAtom).id).toBe(ENGINES[0]!.id);
+    });
+  });
+
+  describe('selectEngineAtom', () => {
+    it('zmienia wybrany silnik', () => {
+      const store = createStore();
+      store.set(selectEngineAtom, otherEngineId());
+      expect(store.get(engineIdAtom)).toBe(otherEngineId());
+    });
+
+    it('przelicza układ nowym silnikiem, bez nowego kroku historii', async () => {
+      const spy = vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout');
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+      const past = pastLen(store);
+
+      store.set(selectEngineAtom, otherEngineId());
+      await tick();
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect((spy.mock.contexts[0] as WorkerLayoutEngine).id).toBe(otherEngineId());
+      expect(distance(store, 's0', 's1')).not.toBeCloseTo(10, 0);   // układ przeliczony
+      expect(pastLen(store)).toBe(past);
+    });
+
+    it('wybór tego samego silnika nic nie robi', async () => {
+      const spy = vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout');
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      const status = store.get(statusAtom);
+
+      store.set(selectEngineAtom, DEFAULT_ENGINE_ID);
+      await tick();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(store.get(statusAtom)).toBe(status);
+    });
+
+    it('błąd silnika: komunikat w statusie, układ bez zmian', async () => {
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout')
+        .mockResolvedValueOnce({ ok: false, error: 'silnik nie działa' });
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      store.set(selectEngineAtom, otherEngineId());
+      await tick();
+
+      expect(store.get(statusAtom)).toMatchObject({ kind: 'error', text: 'silnik nie działa' });
+      expect(distance(store, 's0', 's1')).toBeCloseTo(10, 5);
+    });
+
+    it('wynik dla wzoru zmienionego w trakcie obliczeń jest odrzucany', async () => {
+      const pending = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout').mockReturnValueOnce(pending.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      store.set(selectEngineAtom, otherEngineId());   // obliczenia trwają
+      addAt(store, 'ch', 20, 0);                      // w międzyczasie nowa akcja
+      pending.resolve({ ok: true, layout: layoutOf({ s0: [500, 500], s1: [600, 500] }) });
+      await tick();
+
+      expect(pos(store, 's0')).toMatchObject({ x: 0, y: 0 });   // spóźniony wynik nie nadpisał stanu
+      expect(ids(store)).toEqual(['s0', 's1', 's2']);
+    });
   });
 });

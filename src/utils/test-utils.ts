@@ -1,5 +1,7 @@
-import type { Layout, Pattern, Result, StitchType } from '../contracts';
-import { emptyLayout, withPlacement } from '../layout/forceLayout';
+import type { Pattern, StitchType } from '../model';
+import type { Layout } from '../contracts/Layout';
+import type { Result } from '../contracts/Result';
+import { emptyLayout, withPlacement } from '../layout/layoutUtils';
 import { addVertex, emptyPattern } from '../model/pattern';
 
 /** Rozpakowuje Result albo rzuca - upraszcza testy. */

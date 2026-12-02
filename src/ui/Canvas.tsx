@@ -4,9 +4,9 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import {
   addEdgeAtom, addVertexAtom, endMoveAtom, layoutAtom, moveNodeAtom, patternAtom, toolAtom,
 } from '../controller/store';
-import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/edgeGeometry';
+import { edgeOffsets, edgePath, NODE_RADIUS } from '../layout/geometry/edgeGeometry';
 import { CATALOG, layerColor } from '../model/stitchCatalog';
-import type { EdgeKind } from '../contracts';
+import type { EdgeKind } from '../model';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const MARKERS: EdgeKind[] = ['previous', 'insertion', 'slip-stitch', 'surrounding'];

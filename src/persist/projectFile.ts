@@ -1,4 +1,6 @@
-import type { Edge, Layout, Pattern, Result, Stitch } from '../contracts';
+import type { Edge, Pattern, Stitch } from '../model';
+import type { Layout } from '../contracts/Layout';
+import type { Result } from '../contracts/Result';
 
 const VERSION = '1.1';
 const TYPES = ['ch', 'sc', 'hdc', 'dc', 'tr', 'mr', 'hole'];

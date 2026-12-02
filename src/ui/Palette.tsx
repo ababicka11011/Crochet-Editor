@@ -1,5 +1,5 @@
-import { useAtom, useAtomValue } from 'jotai';
-import { patternAtom, selectedTypeAtom, toolAtom } from '../controller/store';
+import { useAtom, useSetAtom, useAtomValue } from 'jotai';
+import { patternAtom, selectedTypeAtom, toolAtom, engineListAtom, engineIdAtom, selectEngineAtom } from '../controller/store';
 import type { Tool } from '../controller/store';
 import { CATALOG, PALETTE_TYPES } from '../model/stitchCatalog';
 import { Button } from './Button';
@@ -19,6 +19,9 @@ export function Palette() {
   const pattern = useAtomValue(patternAtom);
   const cursor = pattern.cursor ? pattern.stitches[pattern.cursor] : undefined;
   const hint = TOOLS.find((t) => t.id === tool)?.hint;
+  const engines = useAtomValue(engineListAtom);
+  const engineId = useAtomValue(engineIdAtom);
+  const selectEngine = useSetAtom(selectEngineAtom);
 
   return (
     <aside className="overflow-auto border-r border-neutral-300 bg-white p-3">
@@ -71,7 +74,7 @@ export function Palette() {
         </li>
       </ul>
 
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+      <dl className="mt-4 mb-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
         <dt className="text-neutral-600">Bieżący</dt>
         <dd className="m-0 text-right">{cursor ? `${cursor.type} #${cursor.order + 1}` : '-'}</dd>
         <dt className="text-neutral-600">Warstwa</dt>
@@ -81,6 +84,31 @@ export function Palette() {
         <dt className="text-neutral-600">Krawędzi</dt>
         <dd className="m-0 text-right">{pattern.edges.length}</dd>
       </dl>
+
+      <div className="relative">
+        <select
+          aria-label="Silnik rozmieszczania"
+          value={engineId}
+          onChange={(e) => {
+            selectEngine(e.target.value);
+          }}
+          className="w-full appearance-none rounded-sm border border-neutral-400 bg-white py-1 pr-7 pl-2.5 text-sm
+                    enabled:cursor-pointer enabled:hover:bg-neutral-200
+                    focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black
+                    disabled:border-neutral-300 disabled:text-neutral-400"
+        >
+          {engines.map((e) => (
+            <option key={e.id} value={e.id}>{e.name}</option>
+          ))}
+        </select>
+        <svg
+          viewBox="0 0 10 6"
+          className="pointer-events-none absolute top-1/2 right-2.5 h-1.5 w-2.5 -translate-y-1/2"
+          aria-hidden="true"
+        >
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+      </div>
     </aside>
   );
 }
