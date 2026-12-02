@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyLayout } from '../layout/forceLayout';
+import { emptyLayout } from '../layout/layoutUtils';
 import { addEdge, emptyPattern } from '../model/pattern';
 import { layerColor } from '../model/stitchCatalog';
 import { buildPattern, layoutOf, must } from '../utils/test-utils';

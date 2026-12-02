@@ -20,6 +20,12 @@ interface ColaLink {
     length: number;          // docelowa długość z geometrii oczek
 }
 
+/** Pozycja zapasowa: spirala jak w forceLayout - punkty nie nakładają się na siebie. */
+function spiralPosition(i: number): { x: number; y: number } {
+  const r = 30 * Math.sqrt(i + 1);
+  return { x: Math.cos(i * 2.4) * r, y: Math.sin(i * 2.4) * r };
+}
+
 /** (x, y) w WebCoLa to środek węzła, a width i height opisują prostokąt wokół niego. W modelu pozycja to górna krawędź symbolu, 
  * więc w adapterze trzeba przeliczyć na środek przed obliczeniami i z powrotem po. Tak samo długości krawędzi muszą być liczone 
  * między środkami (insertion: hRodzica/2 + hDziecka/2).
@@ -36,13 +42,17 @@ function colaLayout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
     const index = new Map(ids.map((id, i) => [id, i]));
 
     // węzły: pozycja "góra symbolu" -> środek prostokąta
-    const nodes: ColaNode[] = ids.map((id) => {
+    const nodes: ColaNode[] = ids.map((id, i) => {
       const s = pattern.stitches[id]!;
       const g = STITCH_GEOMETRY[s.type];
-      const pl = initial.placements[id]!;
-      return { id, x: pl.x, y: pl.y, width: (g?.baseWidth ?? 1) * 0.6 * EDGE_LEN, height: (g?.baseHeight?? 1) * 0.6 * EDGE_LEN, 
-        ...(s.type === 'mr' ? { fixed: 1 } : {}) };
-    }); 
+      const pl = initial.placements[id] ?? spiralPosition(i);   // zamiast `!`
+      return {
+        id, x: pl.x, y: pl.y,
+        width: (g?.baseWidth ?? 1) * 0.6 * EDGE_LEN,
+        height: (g?.baseHeight ?? 1) * 0.6 * EDGE_LEN,
+        ...(s.type === 'mr' ? { fixed: 1 } : {}),
+      };
+    });
 
     // krawędzie: tylko previous i insertion, długość między środkami
     const links: ColaLink[] = pattern.edges

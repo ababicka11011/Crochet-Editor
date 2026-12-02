@@ -87,6 +87,7 @@ export function Palette() {
 
       <div className="relative">
         <select
+          aria-label="Silnik rozmieszczania"
           value={engineId}
           onChange={(e) => {
             selectEngine(e.target.value);

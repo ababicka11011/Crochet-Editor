@@ -5,8 +5,8 @@ export const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y });
 export const scale = (a: Vec, k: number): Vec => ({ x: a.x * k, y: a.y * k });
 export const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y;
 
-export const upFromRotation = (θ: number): Vec => ({ x: Math.sin(θ), y: -Math.cos(θ) });
-export const tangentFromRotation = (θ: number): Vec => ({ x: Math.cos(θ), y: Math.sin(θ) });
+export const upFromRotation = (theta: number): Vec => ({ x: Math.sin(theta), y: -Math.cos(theta) });
+export const tangentFromRotation = (theta: number): Vec => ({ x: Math.cos(theta), y: Math.sin(theta) });
 export const rotationFromUp = (v: Vec): number => Math.atan2(v.x, -v.y);
 export const rotationFromDirection = (v: Vec): number => Math.atan2(v.y, v.x);
 

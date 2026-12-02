@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { addEdge } from '../model/pattern';
 import { buildPattern, layoutOf, must } from '../utils/test-utils';
-import { parseProject, serializeProject } from './projectFile';
+import { parseProject, serializeProject, type LoadedProject } from './projectFile';
+import type { Layout } from '../contracts/Layout';
+import type { Pattern } from '../model';
 
-function sample() {
-  const pattern = must(addEdge(buildPattern('ch', 'ch', 'sc'), 'insertion', 's2', 's0'));
+function sample(): { pattern: Pattern; layout: Layout} {
+  const pattern = must<Pattern>(addEdge(buildPattern('ch', 'ch', 'sc'), 'insertion', 's2', 's0'));
   const layout = layoutOf({ s0: [0, 0], s1: [50, 0], s2: [25, -40] });
   return { pattern, layout };
 }
@@ -20,7 +22,7 @@ const rejects = (d: unknown) => expect(parseProject(JSON.stringify(d)).ok).toBe(
 describe('serializeProject / parseProject', () => {
   it('zachowuje 100% danych wzoru i pozycje (NFR-R1)', () => {
     const { pattern, layout } = sample();
-    const loaded = must(parseProject(serializeProject(pattern, layout)));
+    const loaded = must<LoadedProject>(parseProject(serializeProject(pattern, layout)));
     expect(loaded.pattern).toEqual(pattern);
     expect(loaded.positions).toEqual({
       s0: { x: 0, y: 0 },
@@ -32,20 +34,20 @@ describe('serializeProject / parseProject', () => {
   it('plik bez sekcji layout daje positions = null', () => {
     const d = doc();
     delete d.layout;
-    expect(must(parseProject(JSON.stringify(d))).positions).toBeNull();
+    expect(must<LoadedProject>(parseProject(JSON.stringify(d))).positions).toBeNull();
   });
 
   it('pomija niepoprawne pozycje, resztę zachowuje', () => {
     const d = doc();
     d.layout.s0 = { x: 'a', y: 1 };
-    const positions = must(parseProject(JSON.stringify(d))).positions;
+    const positions = must<LoadedProject>(parseProject(JSON.stringify(d))).positions;
     expect(positions?.['s0']).toBeUndefined();
     expect(positions?.['s1']).toEqual({ x: 50, y: 0 });
   });
 
   it('zapisuje otwór i krawędź surrounding', () => {
-    const pattern = must(addEdge(buildPattern('ch', 'hole'), 'surrounding', 's1', 's0'));
-    const loaded = must(parseProject(serializeProject(pattern, layoutOf({ s0: [0, 0], s1: [0, 50] }))));
+    const pattern = must<Pattern>(addEdge(buildPattern('ch', 'hole'), 'surrounding', 's1', 's0'));
+    const loaded = must<LoadedProject>(parseProject(serializeProject(pattern, layoutOf({ s0: [0, 0], s1: [0, 50] }))));
     expect(loaded.pattern).toEqual(pattern);
   });
 });

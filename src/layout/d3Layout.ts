@@ -2,7 +2,7 @@ import type { Pattern, StitchId, EdgeKind } from '../model';
 import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
 import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from './layoutUtils.ts';
 import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
-import { type SimulationNodeDatum, type SimulationLinkDatum, forceSimulation, forceLink, forceManyBody } from 'd3';
+import { type SimulationNodeDatum, type SimulationLinkDatum, forceSimulation, forceLink, forceManyBody } from 'd3-force';
 import { firstStitch } from '../model/patternQueries.ts';
 import { average, sub } from './geometry/vec.ts';
 
@@ -11,6 +11,8 @@ interface Node extends SimulationNodeDatum {
 }
 
 interface Link extends SimulationLinkDatum<Node> {
+  source: StitchId
+  target: StitchId
     kind: EdgeKind;
     distance: number;          // docelowa długość z geometrii oczek
 }

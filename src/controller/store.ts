@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import type { Getter, Setter } from 'jotai';
-import { type Layout, ENGINES, DEFAULT_ENGINE_ID } from '../contracts/Layout';
+import { type Layout, ENGINES, DEFAULT_ENGINE_ID, type LayoutResult } from '../contracts/Layout';
 import type { Pattern, StitchType } from '../model';
 import type { Result } from '../contracts/Result.ts';
 import { layoutFromPositions } from '../layout/layoutUtils';
@@ -41,7 +41,6 @@ export const statusAtom = atom<{ kind: 'ok' | 'busy' | 'error'; text: string }>(
 export const dirtyAtom = atom(false);
 export const autoLayoutAtom = atom(false);
 export const engineIdAtom = atom(DEFAULT_ENGINE_ID);
-// export const engineAtom = atom((get) => ENGINES.find((e) => e.id === get(engineIdAtom)) ?? ENGINES[0]);
 export const engineListAtom = atom<readonly EngineInfo[]>(
   ENGINES.map(({ id, name }) => ({ id, name })),
 );
@@ -60,9 +59,10 @@ export const engineAtom = atom((get) => {
   return engine;
 });
 
-/** Zmiana silnika: zamyka worker poprzedniego i przelicza układ nowym. */
+/** Zmiana silnika: zmienia silnik i przelicza układ */
 export const selectEngineAtom = atom(null, (get, set, id: string) => {
   if (id === get(engineIdAtom)) return;
+  if (!ENGINES.some((e) => e.id === id)) return void set(statusAtom, { kind: 'error', text: 'Nieznany silnik rozmieszczania.' });
   set(engineIdAtom, id);
   set(relayoutAtom);
 });
@@ -71,10 +71,20 @@ const push = (h: History, next: Snapshot): History => ({
   past: [...h.past, h.present], present: next, future: [],
 });
 
+/** Numer ostatniego żądania układu - starsze wyniki są odrzucane bez komunikatu. */
+let latestLayoutRequest = 0;
+
 /** Przelicza układ bieżącego stanu bez nowego wpisu w historii. */
 const relayoutAtom = atom(null, async (get, set) => {
+  const token = ++latestLayoutRequest;
   const h = get(historyAtom);
-  const res = await get(engineAtom).computeLayout(h.present.pattern, { previous: h.present.layout });
+  let res: LayoutResult;
+  try {
+    res = await get(engineAtom).computeLayout(h.present.pattern, { previous: h.present.layout });
+  } catch (e) {
+    return void set(statusAtom, { kind: 'error', text: String(e) });
+  }
+   if (token !== latestLayoutRequest) return; 
   const now = get(historyAtom);
   if (now.present !== h.present) return; // w międzyczasie kolejna akcja ma własne przeliczenie
   if (!res.ok) return void set(statusAtom, { kind: 'error', text: res.error });
@@ -195,9 +205,11 @@ export const redoAtom = atom(null, (get, set) => {
 
 /** Ręczne rozmieszczenie na żądanie - osobny wpis w historii. */
 export const recomputeLayoutAtom = atom(null, async (get, set) => {
+  const token = ++latestLayoutRequest;
   const h = get(historyAtom);
   set(statusAtom, { kind: 'busy', text: 'Rozmieszczanie…' });
   const res = await get(engineAtom).computeLayout(h.present.pattern, { previous: h.present.layout });
+  if (token !== latestLayoutRequest) return;
   if (get(historyAtom).present !== h.present) {
     return void set(statusAtom, { kind: 'ok', text: 'Wzór zmieniono w trakcie - wynik odrzucono.' });
   }

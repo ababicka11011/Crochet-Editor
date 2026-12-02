@@ -6,15 +6,12 @@ import tailwindcss from '@tailwindcss/vite'
 // '/' is for local run/testing and '/Crochet-Editor/' is for Github Pages build
 export default defineConfig(({ command, isPreview }) => ({
   plugins: [react(), tailwindcss()],
-<<<<<<< HEAD
-  base: command === 'build' || isPreview ? '/Crochet-Editor/' : '/'
-}))
-=======
-  base: '/Crochet-Editor/',
+  // base: '/Crochet-Editor/',
+  base: command === 'build' || isPreview ? '/Crochet-Editor/' : '/',
   test: {
+    setupFiles: ['src/utils/test-setup.ts'],
     coverage: {
       provider: 'istanbul',
     },
   },
-})
->>>>>>> cab6be918919c4a7fa69b8847b30928ef2a94297
+}))

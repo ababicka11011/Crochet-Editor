@@ -31,7 +31,12 @@ class LayoutWorkerClient {
   }
 
   compute(engineId: string, pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
-    const worker = this.ensureWorker();
+    let worker: Worker;
+    try {
+      worker = this.ensureWorker();
+    } catch (e) {
+      return Promise.resolve({ ok: false, error: `Nie udało się uruchomić workera: ${String(e)}` });
+    }
     const requestId = this.nextRequestId++;
 
     return new Promise((resolve) => {

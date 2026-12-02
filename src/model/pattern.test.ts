@@ -84,7 +84,7 @@ describe('addEdge: slip-stitch', () => {
   it('przenosi bieżący wierzchołek na cel', () => {
     const p = must<Pattern>(addEdge(buildPattern('ch', 'ch', 'ch'), 'slip-stitch', 's2', 's0'));
     expect(p.cursor).toBe('s0');
-    expect(p.edges.at(-1)).toEqual({ kind: 'slip-stitch', from: 's2', to: 's0' });
+    expect(p.edges.at(-1)).toEqual({ kind: 'slip-stitch', from: 's2', to: 's0', layer: 1 });
   });
 
   it('startuje tylko z bieżącego wierzchołka', () => {
@@ -140,11 +140,12 @@ describe('removeLastStitch', () => {
     expect(p.cursor).toBe('s1');
   });
 
-  it('po slip stitchu bieżący wierzchołek (nie najnowszy) zostaje', () => {
+  it('po slip stitchu usuwa slip stitch zamiast najnowszego wierzchołka', () => {
     const slipped = must<Pattern>(addEdge(buildPattern('ch', 'ch', 'ch'), 'slip-stitch', 's2', 's0'));
     const p = must<Pattern>(removeLastStitch(slipped));
-    expect(p.cursor).toBe('s0');
-    expect(p.edges).toEqual([{ kind: 'previous', from: 's1', to: 's0' }]);
+    expect(p.cursor).toBe('s2');
+    expect(p.edges).toEqual([{ kind: 'previous', from: 's1', to: 's0' }, { kind: 'previous', from: 's2', to: 's1' }]);
+    expect(Object.keys(p.stitches)).toEqual(['s0', 's1', 's2']);
   });
 
   it('usunięcie otworu nie rusza bieżącego wierzchołka i czyści surrounding', () => {
