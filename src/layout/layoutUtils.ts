@@ -54,10 +54,10 @@ export function withPlacement(layout: Layout, id: StitchId, pos: { x: number; y:
 }
 
 export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: StitchId[]): LayoutResult {
-  const newLayout: Layout = { ...layout };
+  const newLayout: Layout = { ...layout, placements: { ...layout.placements } };
 
   // Add new placements for the new stitches
-  newIds.forEach((id) => {
+  for (const id of newIds) {
     // add handling case where more than one parent
     const type = pattern.stitches[id]?.type;
     const stitchGeometry = STITCH_GEOMETRY[type];
@@ -107,7 +107,7 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         var n: Vec = upFromRotation(parentRotation);
 
         // const stitchGeometry = stitchGeometryMap[type];
-        const newPos = add(parentPos, scale(n, stitchGeometry.baseHeight));
+        const newPos = add(parentPos, scale(n, stitchGeometry.baseHeight * EDGE_LEN));
 
         // if several stitches are sharing the same parent, adjust the position of the new stitch accordingly
         const siblings = siblingsOf(pattern, id, parents[0]);
@@ -127,25 +127,31 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         }
         newLayout.placements[id] = { x: newPos.x, y: newPos.y, rotation: parentRotation, sh: 1, sw: 1 };
         break;
+      case 'mr':
+      case 'hole':
+        // return { ok: false, error: `No geometry for stitch type: ${type}` };
+        const newFreeSpot = freeSpot(newLayout);
+        newLayout.placements[id] = { x: newFreeSpot.x, y: newFreeSpot.y, rotation: 0, sw: 1, sh: 1 };
+        break;
       default:
-        return { ok: false, error: `No geometry for stitch type: ${type}` };
+        return { ok: false, error: `Unknown stitch type: ${type}` };
     }
-  });
+  };
 
   return { ok: true, layout: newLayout };
 }
 
-export function pruneLayout(pattern: Pattern, layout: Layout): LayoutResult {
-  const newLayout: Layout = { ...layout };
+// export function pruneLayout(pattern: Pattern, layout: Layout): LayoutResult {
+//   const newLayout: Layout = { ...layout };
 
-  // Remove placements for stitches that no longer exist in the pattern
-  for (const id in newLayout.placements) {
-    if (!pattern.stitches[id]) {
-      delete newLayout.placements[id];
-    }
-  }
-  return { ok: true, layout: newLayout };
-}
+//   // Remove placements for stitches that no longer exist in the pattern
+//   for (const id in newLayout.placements) {
+//     if (!pattern.stitches[id]) {
+//       delete newLayout.placements[id];
+//     }
+//   }
+//   return { ok: true, layout: newLayout };
+// }
 
 export function layoutFromPositions(
   p: Pattern,
@@ -227,10 +233,13 @@ function rotationFromParents(pos: Vec, parents: Vec[]): number | null {
 
 function chainRotation(s: Stitch, ctx: FinalizeContext, rotations: ReadonlyMap<StitchId, number>,): number {
   const pl = ctx.placements[s.id];
+  const chainNeighbour = (id: StitchId | undefined) => {
+    const n = id !== undefined ? ctx.pattern.stitches[id] : undefined;
+    return n?.type === 'ch' && n.layer === s.layer ? ctx.placements[id!] : undefined;
+  };
+  const a = chainNeighbour(ctx.idx.prev.get(s.id)) ?? pl;
+  const b = chainNeighbour(ctx.idx.next.get(s.id)) ?? pl;
   const prevId = ctx.idx.prev.get(s.id);
-  const a = (prevId && ctx.placements[prevId]) || pl;
-  const nextId = ctx.idx.next.get(s.id);
-  const b = (nextId && ctx.placements[nextId]) || pl;
   const d = normalize(sub(b, a));
   const rot = d ? rotationFromDirection(d) : pl.rotation;
 

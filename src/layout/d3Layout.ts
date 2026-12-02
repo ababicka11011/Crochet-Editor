@@ -91,12 +91,11 @@ function d3Layout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
             .id((d) => d.id)
             .strength((l) => (l.kind === 'insertion' ? 1 : 0.5))
             .distance((l) => l.distance))
-        .force('charge', forceManyBody<Node>())
+        .force('charge', forceManyBody<Node>().distanceMax(3 * EDGE_LEN).strength(-0.5))
         .stop();                          // bez automatycznego uruchamiania
 
-    const ticks = Math.ceil(
-        Math.log(simulation.alphaMin()) / Math.log(1 - simulation.alphaDecay()),
-    );                                  // liczba kroków do wygaszenia (domyślnie ok. 300)
+    if (options?.previous) simulation.alpha(0.3);   // układ jest blisko równowagi - bez "rozgrzewania"
+    const ticks = Math.ceil(Math.log(simulation.alphaMin() / simulation.alpha()) / Math.log(1 - simulation.alphaDecay()));                                  // liczba kroków do wygaszenia (domyślnie ok. 300)
     simulation.tick(options?.maxIter ?? ticks);
 
     const placements: Record<StitchId, StitchPlacement> = {};
