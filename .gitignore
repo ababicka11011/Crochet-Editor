@@ -62,3 +62,6 @@ playground/glob-import/root/follow-symlinks/linked/my-lib
 *.bcf
 *.blg
 *.run.xml
+
+test-results/
+playwright-report/
