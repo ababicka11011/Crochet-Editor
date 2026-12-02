@@ -303,24 +303,70 @@ describe('silniki układu', () => {
     expect(ENGINES.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('przeliczenie zlecone tuż po zmianie silnika nie jest odrzucane', async () => {
-    const first = deferred<LayoutResult>();
-    const second = deferred<LayoutResult>();
-    vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout')
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(second.promise);
-    const store = createStore();
-    addAt(store, 'ch', 0, 0);
-    addAt(store, 'ch', 10, 0);
+  describe('recomputeLayoutAtom i relayoutAtom', () => {
+    it('przeliczenie zlecone tuż po zmianie silnika nie jest odrzucane', async () => {
+      const first = deferred<LayoutResult>();
+      const second = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout')
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
 
-    store.set(selectEngineAtom, otherEngineId());          // A
-    const recompute = store.set(recomputeLayoutAtom);      // B
-    first.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [30, 0] }) });
-    second.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [50, 0] }) });
-    await recompute;
+      store.set(selectEngineAtom, otherEngineId());          // A
+      const recompute = store.set(recomputeLayoutAtom);      // B
+      first.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [30, 0] }) });
+      second.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [50, 0] }) });
+      await recompute;
 
-    expect(store.get(statusAtom).text).toBe('Układ przeliczony.');
-    expect(distance(store, 's0', 's1')).toBeCloseTo(50, 5);
+      expect(store.get(statusAtom).text).toBe('Układ przeliczony.');
+      expect(distance(store, 's0', 's1')).toBeCloseTo(50, 5);
+    });
+
+    it('„Rozmieść automatycznie”: wynik dla wzoru zmienionego w trakcie jest odrzucany', async () => {
+      const pending = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout').mockReturnValueOnce(pending.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      const recompute = store.set(recomputeLayoutAtom);       // obliczenia trwają
+      expect(store.get(statusAtom).kind).toBe('busy');
+
+      addAt(store, 'ch', 20, 0);                              // w międzyczasie nowa akcja
+      const past = pastLen(store);
+      const present = store.get(historyAtom).present;
+
+      pending.resolve({ ok: true, layout: layoutOf({ s0: [500, 500], s1: [600, 500] }) });
+      await recompute;
+
+      expect(store.get(statusAtom)).toEqual({
+        kind: 'ok', text: 'Wzór zmieniono w trakcie - wynik odrzucono.',
+      });
+      expect(store.get(historyAtom).present).toBe(present);   // stan bez zmian
+      expect(pastLen(store)).toBe(past);                      // brak nowego kroku historii
+      expect(pos(store, 's0')).toMatchObject({ x: 0, y: 0 });
+      expect(ids(store)).toEqual(['s0', 's1', 's2']);         // dodane oczko zostało
+    });
+
+    it('„Rozmieść automatycznie”: wynik jest odrzucany także po ręcznym przesunięciu oczka', async () => {
+      const pending = deferred<LayoutResult>();
+      vi.spyOn(WorkerLayoutEngine.prototype, 'computeLayout').mockReturnValueOnce(pending.promise);
+      const store = createStore();
+      addAt(store, 'ch', 0, 0);
+      addAt(store, 'ch', 10, 0);
+
+      const recompute = store.set(recomputeLayoutAtom);
+      store.set(moveNodeAtom, { id: 's1', x: 40, y: 15 });
+      store.set(endMoveAtom);
+
+      pending.resolve({ ok: true, layout: layoutOf({ s0: [0, 0], s1: [50, 0] }) });
+      await recompute;
+
+      expect(store.get(statusAtom).text).toBe('Wzór zmieniono w trakcie - wynik odrzucono.');
+      expect(pos(store, 's1')).toMatchObject({ x: 40, y: 15 });   // przesunięcie nie zostało nadpisane
+    });
   });
 
   describe('engineListAtom i engineIdAtom', () => {

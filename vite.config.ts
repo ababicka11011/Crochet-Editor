@@ -10,8 +10,19 @@ export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/Crochet-Editor/' : '/',
   test: {
     setupFiles: ['src/utils/test-setup.ts'],
+    exclude: ['e2e/**', 'node_modules/**'],
     coverage: {
       provider: 'istanbul',
+      reporter: ['text', 'html', 'lcov'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/test/**',
+        'src/utils/test-utils.ts',
+        'src/main.tsx',             // tylko montowanie aplikacji
+        'src/layout/layout.worker.ts', // klej z przeglądarką, sprawdzany w E2E
+        'src/**/*.d.ts',
+      ],
     },
   },
 }))

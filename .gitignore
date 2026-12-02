@@ -58,6 +58,9 @@ playground/glob-import/root/follow-symlinks/linked/my-lib
 *.out
 *.synctex.gz
 *.toc
+*.bcf
+*.run.xml
 
 test-results/
 playwright-report/
+coverage/
