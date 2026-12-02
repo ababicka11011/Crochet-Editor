@@ -69,6 +69,12 @@
 	\end{center}
 	
 	\pagebreak
+
+	\begin{abstract}
+		Dokument opisuje strategię testowania i weryfikacji edytora schematów szydełkowych z automatycznym rozmieszczaniem symboli. Testy zorganizowano zgodnie z piramidą testów na czterech poziomach: jednostkowym, integracyjnym, komponentów i end-to-end. Testy jednostkowe obejmują model wzoru, geometrię, funkcje pomocnicze układu, metryki jakości, kontrakt wymiennych silników rozmieszczania (stress majorization, d3-force, WebCoLa), komunikację z Web Workerem oraz zapis i eksport projektu. Testy integracyjne weryfikują współpracę kontrolera stanu z modelem i modułem rozmieszczania, w tym historię operacji i odrzucanie nieaktualnych wyników obliczeń. Testy komponentów sprawdzają interfejs użytkownika w środowisku \texttt{jsdom}, a testy end-to-end -- pełne scenariusze użytkownika w zbudowanej aplikacji w przeglądarkach Chromium, Firefox i WebKit. Do testów wykorzystano Vitest, Testing Library i Playwright, a pokrycie kodu mierzono narzędziem Istanbul. Dokument zawiera przykłady testów dla każdego poziomu oraz zestawienie wymagań funkcjonalnych i niefunkcjonalnych ze sposobem ich weryfikacji. Automatyczna ocena jakości uzyskiwanych układów oraz testy wydajnościowe są zaplanowane w kolejnym etapie prac.
+	\end{abstract}
+	
+	\pagebreak
 	
 	\tableofcontents
 	
@@ -81,6 +87,8 @@
 		Wersja & Data & Autor & Opis zmian \\
 		\hline
 		\textbf{1.0} & 01.12.2026 & Wiktor Murawski & \textit{Pierwsza wersja dokumentu -- strategia testowania, przykłady testów jednostkowych, integracyjnych, komponentowych i E2E} \\
+		\hline
+		\textbf{1.1} & 02.12.2026 & Anna Babicka & \textit{Dodany opis testów modułu algorytmicznego i abstrakt} \\
 		\hline
 	\end{tabularx}
 	
@@ -98,15 +106,15 @@
 		\item testy end-to-end w rzeczywistej przeglądarce.
 	\end{itemize}
 	
-	Testy nie obejmują jeszcze pełnej automatycznej ewaluacji jakości estetycznej układu (NFR-L1, NFR-L2) -- te metryki są obecnie weryfikowane ręcznie oraz w wybranych testach jednostkowych silnika layoutu. Pełna automatyzacja metryk geometrycznych jest zaplanowana jako kolejny krok.
+	Testy nie obejmują jeszcze pełnej automatycznej ewaluacji jakości estetycznej układu (NFR-L1, NFR-L2) -- metryki są zaimplementowane i przetestowane, a ich zastosowanie do oceny silników jest zaplanowane, ale jeszcze nie zaimplementowane. Pełna automatyzacja metryk geometrycznych jest zaplanowana jako kolejny krok.
 	
 	\section{Strategia i piramida testów}
 	
 	Przyjęto klasyczną piramidę testów z naciskiem na szybkie, deterministyczne testy niskopoziomowe:
 	
 	\begin{itemize}
-		\item \textbf{Testy jednostkowe (najliczniejsze)} -- izolowane funkcje modelu (\texttt{pattern.ts}), geometrii krawędzi i silnika force-directed. Brak DOM, brak Reacta, brak asynchroniczności. Czas wykonania całego zestawu $<1$\,s.
-		\item \textbf{Testy integracyjne} -- współpraca Jotai z modelem i layoutem. Weryfikują historię operacji, propagację błędów walidacji oraz oznaczanie układu jako nieaktualnego.
+		\item \textbf{Testy jednostkowe (najliczniejsze)} -- izolowane funkcje modelu (\texttt{pattern.ts}), geometrii krawędzi, metryk jakości układu i silników rozmieszczania. Brak DOM, brak Reacta. Czas wykonania całego zestawu $<10$\,s.
+		\item \textbf{Testy integracyjne} -- współpraca Jotai z modelem i modułem rozmieszczania, uruchamiana na izolowanym magazynie stanu. Weryfikują historię operacji, propagację błędów walidacji oraz odrzucanie nieaktualnych wyników.
 		\item \textbf{Testy komponentów} -- renderowanie i interakcje w \texttt{jsdom} z wykorzystaniem Testing Library. Sprawdzają, czy UI reaguje na akcje użytkownika zgodnie z kontraktem kontrolera.
 		\item \textbf{Testy end-to-end (najmniej liczne)} -- pełna ścieżka w Chromium, Firefox i WebKit (Playwright). Obejmują scenariusze odpowiadające kluczowym User Stories.
 	\end{itemize}
@@ -121,7 +129,7 @@
 		\hline
 		Framework testów jednostkowych / komponentowych & Vitest + Testing Library -- natywna integracja z Vite, szybkie uruchamianie, dobre wsparcie TypeScriptu i jsdom. \\
 		\hline
-		Testy E2E & Playwright -- automatyczne uruchamianie serwera deweloperskiego, równoległe testy w trzech silnikach przeglądarkowych (NFR-C1). \\
+		Testy E2E & Playwright -- automatyczne uruchamianie zbudowanej aplikacji, równoległe testy w trzech silnikach przeglądarkowych (NFR-C1). \\
 		\hline
 		Środowisko CI & GitHub Actions -- uruchamianie \texttt{npm test} i \texttt{npm run e2e} przy każdym pull requestcie. \\
 		\hline
@@ -135,6 +143,7 @@
 	\begin{verbatim}
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"test:coverage": "vitest run --coverage",
 		"e2e": "playwright test",
 		"e2e:ui": "playwright test --ui"
 	\end{verbatim}
@@ -143,7 +152,7 @@
 	
 	\subsection{Cel i zakres}
 	
-	Testy w pliku \texttt{src/model/pattern.test.ts} weryfikują atomowe operacje na grafie oczek: dodawanie wierzchołków, tworzenie krawędzi różnych rodzajów, walidację reguł domenowych oraz niemutowalność poprzednich wersji wzoru. Są to testy czystych funkcji -- nie wymagają DOM ani stanu aplikacji.
+	Testy w pliku \texttt{src/model/pattern.test.ts} weryfikują atomowe operacje na grafie oczek: dodawanie wierzchołków, tworzenie krawędzi różnych rodzajów, walidację reguł domenowych oraz niemutowalność poprzednich wersji wzoru. Testy w pliku \texttt{src/model/patternQueries.test.ts} sprawdzają zapytania o sąsiedztwo oczek (poprzednie i następne oczko, rodzice, rodzeństwo, pierwsze oczko wzoru), z których korzystają moduł rozmieszczania i metryki jakości. Są to testy czystych funkcji -- nie wymagają DOM ani stanu aplikacji.
 	
 	Przykład obejmuje regułę rozpoczęcia wzoru oraz zachowanie krawędzi \texttt{previous}.
 	
@@ -182,15 +191,54 @@
 	
 	Test bezpośrednio weryfikuje reguły domenowe opisane w modelu danych dokumentu projektowego oraz spełnienie kryteriów akceptacji US-01 i US-02 (niedozwolone wbicie / niepoprawny start wzoru). Niemutowalność jest kluczowa dla poprawnego działania historii operacji (undo/redo).
 	
+	\section{Test jednostkowy -- geometria}
+
+	\subsection{Cel i zakres}
+
+	Testy w pliku \texttt{src/layout/geometry/vec.test.ts} weryfikują operacje na wektorach wykorzystywane w całym module rozmieszczania: działania podstawowe, długość i normalizację, średnią pozycję punktów oraz konwencję obrotu symbolu (oś $y$ skierowana w dół, obrót $0$ oznacza symbol pionowy) wraz z funkcjami do niej odwrotnymi. Testy w pliku \texttt{src/layout/geometry/edgeGeometry.test.ts} sprawdzają docelowe długości krawędzi dla każdego rodzaju krawędzi, z których korzystają wszystkie silniki, oraz geometrię rysowania krawędzi grafu, w tym rozsuwanie kilku krawędzi łączących tę samą parę oczek.
+
+	\section{Test jednostkowy -- narzędzia układu}
+
+	\subsection{Cel i zakres}
+
+	Testy w pliku \texttt{src/layout/layoutUtils.test.ts} weryfikują funkcje pomocnicze operujące na układzie: wstępne rozmieszczenie nowych oczek, wyznaczanie obrotu i skali symboli, wyznaczanie prostokąta obejmującego wszystkie oczka, ustawianie pozycji pojedynczego oczka z zachowaniem jego obrotu i skali oraz odtwarzanie układu z pozycji zapisanych w pliku projektu, z uzupełnieniem brakujących pozycji. Sprawdzają także, że funkcje nie modyfikują układu wejściowego.
+
+	\section{Test jednostkowy -- metryki jakości układu}
+
+	\subsection{Cel i zakres}
+
+	Testy w pliku \texttt{src/layout/metrics.test.ts} weryfikują metryki służące do oceny i porównywania silników układu: nakładanie się symboli, proporcje symboli, błąd długości krawędzi, błąd orientacji oraz regularność okrążeń i rzędów. Każda metryka jest sprawdzana na ręcznie skonstruowanych układach o znanym wyniku, z uwzględnieniem przypadków brzegowych (pusty wzór, oczka bez pozycji lub bez geometrii) oraz niezmienniczości względem przesunięcia i obrotu całego układu.
+
+	\section{Test jednostkowy -- silniki układu}
+
+	\subsection{Cel i zakres}
+
+	Testy w pliku \texttt{src/layout/layoutEngines.test.ts} weryfikują kontrakt interfejsu \texttt{LayoutEngine}. Ten sam zestaw przypadków jest uruchamiany dla każdego silnika (stress majorization, d3-force, WebCoLa), z tolerancjami dopasowanymi do dokładności danej metody: obsługa pustego wzoru, zachowanie odległości docelowych, deterministyczność, stabilność przy ponownym rozmieszczeniu gotowego układu oraz obsługa otworów i grafów niespójnych. Osobno sprawdzane jest zachowanie specyficzne dla poszczególnych silników.
+
+	\section{Test jednostkowy -- obliczenia w Web Workerze}
+
+	\subsection{Cel i zakres}
+
+	Testy w plikach \texttt{src/layout/workerLayoutEngine.test.ts} i \texttt{src/layout/handleLayoutRequest.test.ts} weryfikują przekazywanie obliczeń układu do Web Workera. Po stronie aplikacji sprawdzane są: dopasowanie odpowiedzi do żądań, współdzielenie jednego workera przez wszystkie silniki oraz zamiana błędów workera i danych niemożliwych do przesłania na wynik z opisem błędu. Po stronie workera -- wybór silnika według identyfikatora i zamiana wyjątków silnika na wynik z opisem błędu. Ponieważ środowisko testowe nie udostępnia Web Workerów, klasa \texttt{Worker} jest zastępowana atrapą.
+
+	\section{Test jednostkowy -- zapis i eksport}
+
+	\subsection{Cel i zakres}
+
+	Testy w pliku \texttt{src/persist/projectFile.test.ts} weryfikują zapis i odczyt pliku projektu: zachowanie wszystkich danych wzoru i pozycji oczek oraz odrzucanie niepoprawnych plików (uszkodzony JSON, nieobsługiwana wersja, nieznane typy, odwołania do nieistniejących oczek) bez przerywania działania aplikacji. Testy w pliku \texttt{src/persist/exportSvg.test.ts} sprawdzają eksport grafu do formatu SVG: poprawność dokumentu dla pustego wzoru, obecność wszystkich wierzchołków i krawędzi z właściwymi stylami oraz obszar rysunku obejmujący cały graf niezależnie od bieżącego widoku.
+
 	\section{Test integracyjny -- stan i historia operacji}
 	
 	\subsection{Cel i zakres}
 	
 	Testy w \texttt{src/controller/store.test.ts} sprawdzają współpracę atomów Jotai z modelem wzoru i layoutem. Weryfikują, że:
 	\begin{itemize}
-		\item poprawne operacje aktualizują wzór, układ i historię,
+		\item poprawne operacje (dodawanie wierzchołków i krawędzi, usuwanie ostatniego oczka, nowa warstwa, nowy wzór) aktualizują wzór, układ i historię, a każda z nich tworzy dokładnie jeden krok historii -- także przeciągnięcie wierzchołka, niezależnie od liczby pośrednich pozycji,
 		\item odrzucone operacje nie zmieniają stanu i ustawiają komunikat błędu,
-		\item undo/redo przywracają zarówno strukturę, jak i pozycje symboli.
+		\item undo/redo przywracają zarówno strukturę, jak i pozycje symboli,
+		\item zapis i ponowne wczytanie projektu odtwarzają wzór i układ, a uszkodzony plik nie zmienia bieżącego stanu,
+		\item automatyczne przeliczanie układu po każdej zmianie nie tworzy dodatkowych kroków historii, a ręczne przeliczenie tworzy jeden krok, który można cofnąć,
+		\item zmiana silnika rozmieszczania przelicza układ wybranym silnikiem, a błąd silnika jest zgłaszany komunikatem bez zmiany układu,		
 	\end{itemize}
 	
 	Jest to test integracyjny warstwy aplikacji -- obejmuje kilka modułów, ale nadal bez DOM.
@@ -225,7 +273,7 @@
 	
 	\subsection{Uzasadnienie}
 	
-	Test łączy odpowiedzialności kontrolera (historia, status, dirty flag) z regułami modelu. Potwierdza spełnienie US-06 (undo/redo) oraz NFR-R1 (spójność stanu po operacjach).
+	Test łączy odpowiedzialności kontrolera (historia, status, dirty flag) z regułami modelu. Potwierdza spełnienie US-06 (undo/redo) oraz NFR-R1 (spójność stanu po operacjach). Testy przeliczania układu dodatkowo potwierdzają, że asynchroniczne obliczenia w module rozmieszczania nie mogą nadpisać zmian wprowadzonych przez użytkownika w trakcie ich trwania.
 	
 	\section{Test komponentu -- Canvas}
 	
@@ -272,7 +320,11 @@
 	
 	\subsection{Cel i zakres}
 	
-	Testy Playwright (\texttt{e2e/crochet.e2e.ts}) uruchamiane są przeciwko zbudowanej aplikacji w trzech silnikach (Chromium, Firefox, WebKit). Pokrywają pełne scenariusze użytkownika odpowiadające historyjkom US-01--US-08 oraz podstawowe ścieżki zapisu/eksportu.
+	Testy Playwright (\texttt{e2e/crochet.e2e.ts}) uruchamiane są przeciwko zbudowanej aplikacji w trzech przeglądarkach (Chromium, Firefox, WebKit). Pokrywają pełne scenariusze użytkownika odpowiadające historyjkom US-01--US-08 oraz podstawowe ścieżki zapisu/eksportu.
+
+	Osobna grupa testów dotyczy modułu rozmieszczania i obejmuje zachowania, których nie da się sprawdzić poza przeglądarką: przeliczenie układu każdym z dostępnych silników w Web Workerze bez błędów w konsoli i nieudanych żądań sieciowych, przeliczenie układu po zmianie silnika bez dodatkowego kroku historii oraz brak przesunięcia widoku przy ponownym przeliczeniu.
+
+	Uruchamianie testów na zbudowanej aplikacji, a nie w trybie deweloperskim, pozwala wykryć błędy pojawiające się dopiero po zbudowaniu, m.in. nieprawidłowe ścieżki do plików Web Workera i zasobów aplikacji.
 	
 	\subsection{Przykład}
 	
@@ -326,7 +378,7 @@
 		\hline
 		US-07 & Zoom / pan & Testy komponentu Canvas + E2E \\
 		\hline
-		US-08 & Automatyczny layout & Testy jednostkowe silnika + integracyjne oznaczania stale \\
+		US-08 & Automatyczny layout & Testy jednostkowe kontraktu silników, integracyjne przeliczania i odrzucania nieaktualnych wyników, E2E obliczeń w Web Workerze \\
 		\hline
 		NFR-P1 & Widoczność dodania $\leq$ 200\,ms & Pomiar w testach wydajnościowych (planowane) \\
 		\hline
