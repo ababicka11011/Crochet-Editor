@@ -65,3 +65,4 @@ playground/glob-import/root/follow-symlinks/linked/my-lib
 
 test-results/
 playwright-report/
+coverage/
