@@ -211,4 +211,4 @@ describe('błędy', () => {
 
     expect(() => old.respond(0, OK)).not.toThrow();
   });
-});vi.unmock
+});

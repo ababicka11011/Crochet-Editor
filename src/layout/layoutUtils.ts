@@ -67,21 +67,22 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
     }
 
     switch (type) {
-      case 'ch':
+      case 'ch': {
         const prevId = previousOf(pattern, id);
         const prev = prevId ? newLayout.placements[prevId] : undefined;   // newLayout, nie layout
         const d = directionBefore(pattern, newLayout, prevId) ?? { x: 1, y: 0 };
         const pos = prev ? add(prev, scale(d, stitchGeometry.baseWidth * EDGE_LEN)) : freeSpot(newLayout); // zamiast (0, 0)
         newLayout.placements[id] = { x: pos.x, y: pos.y, rotation: rotationFromDirection(d), sw: 1, sh: 1 };
         break;
+      }
       case 'sc':
       case 'hdc':
       case 'dc':
-      case 'tr':
+      case 'tr': {
         // For these stitch types, we can position them based on their parent stitch's placement and geometry
         const parents = parentsOf(pattern, id);
 
-        var parentPos: Vec, parentRotation: number;
+        let parentPos: Vec, parentRotation: number;
 
         if (parents.length <= 0) {
           // no parent node found, return an error
@@ -104,7 +105,7 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
           parentRotation = meanUp ? rotationFromUp(meanUp) : parentPlacements[0].rotation;
         }
 
-        var n: Vec = upFromRotation(parentRotation);
+        const n: Vec = upFromRotation(parentRotation);
 
         // const stitchGeometry = stitchGeometryMap[type];
         const newPos = add(parentPos, scale(n, stitchGeometry.baseHeight * EDGE_LEN));
@@ -127,12 +128,14 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         }
         newLayout.placements[id] = { x: newPos.x, y: newPos.y, rotation: parentRotation, sh: 1, sw: 1 };
         break;
+      }
       case 'mr':
-      case 'hole':
+      case 'hole': {
         // return { ok: false, error: `No geometry for stitch type: ${type}` };
         const newFreeSpot = freeSpot(newLayout);
         newLayout.placements[id] = { x: newFreeSpot.x, y: newFreeSpot.y, rotation: 0, sw: 1, sh: 1 };
         break;
+      }
       default:
         return { ok: false, error: `Unknown stitch type: ${type}` };
     }

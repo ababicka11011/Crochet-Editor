@@ -221,8 +221,7 @@ const baseLayout = (): Layout =>
 
     it('oczko bez pozycji jest pomijane', () => {
       const l = baseLayout();
-      const { [ID.dc!]: _removed, ...rest } = l.placements;
-      const m = aspectViolations(pattern, { ...l, placements: rest });
+      const rest = Object.fromEntries(Object.entries(l.placements).filter(([id]) => id !== ID.dc));const m = aspectViolations(pattern, { ...l, placements: rest });
       expect(m.stitchesWithGeometryCount).toBe(3);
     });
   });

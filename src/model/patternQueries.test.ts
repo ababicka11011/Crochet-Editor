@@ -136,7 +136,7 @@ describe('firstStitch', () => {
 
   it('po usunięciu pierwszego oczka z obiektu: następne w kolejności', () => {
     const p = buildPattern('ch', 'ch', 'ch');
-    const { s0: _removed, ...rest } = p.stitches;
+    const rest = Object.fromEntries(Object.entries(p.stitches).filter(([id]) => id !== 's0'));
     expect(firstStitch({ ...p, stitches: rest })?.id).toBe('s1');
   });
 });

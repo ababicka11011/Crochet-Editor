@@ -20,7 +20,7 @@ export function Palette() {
   const cursor = pattern.cursor ? pattern.stitches[pattern.cursor] : undefined;
   const hint = TOOLS.find((t) => t.id === tool)?.hint;
   const engines = useAtomValue(engineListAtom);
-  const [engineId, _] = useAtom(engineIdAtom);
+  const engineId = useAtomValue(engineIdAtom);
   const selectEngine = useSetAtom(selectEngineAtom);
 
   return (
