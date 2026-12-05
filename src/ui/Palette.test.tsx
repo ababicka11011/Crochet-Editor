@@ -10,7 +10,7 @@ afterEach(cleanup);
 const fact = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
 
 describe('Palette', () => {
-  it('pokazuje wszystkie tryby i typy wierzchołków (w tym otwór)', () => {
+  it('pokazuje wszystkie tryby i typy wierzchołków', () => {
     renderWithStore(<Palette />);
     // nazwa przycisku zawiera teraz też skrót klawiszowy
     for (const name of [/^Wierzchołki/, /^Krawędź: insert/, /^Krawędź: slip stitch/, /^Otwór/]) {
@@ -19,11 +19,11 @@ describe('Palette', () => {
     for (const label of ['Łańcuszek', 'Półsłupek', 'Słupek półpodwójny', 'Słupek', 'Słupek podwójny', 'Magiczne kółko']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
-    // "Otwór" jest i trybem, i typem wierzchołka
-    expect(screen.getAllByText('Otwór')).toHaveLength(2);
+    // "Otwór" jest już tylko trybem, a nie typem wierzchołka
+    expect(screen.getAllByText('Otwór')).toHaveLength(1);
   });
 
-  it('wybór typu ustawia typ wierzchołka i wraca do trybu „Wierzchołki”', () => {
+  it('wybór typu ustawia typ wierzchołka i wraca do trybu "Wierzchołki"', () => {
     const { store } = renderWithStore(<Palette />);
     act(() => { store.set(toolAtom, 'insertion'); });
     fireEvent.click(screen.getByText('Słupek'));
