@@ -74,7 +74,7 @@ describe('overlapMetrics', () => {
     expect(overlapMetrics(pattern, layout).collisionCount).toBe(0);
   });
 
-  it('pomija parę oczko - punkt wbicia', () => {
+  it('uwzględnia parę oczko - punkt wbicia', () => {
     const { pattern, layout } = make(
       [
         { id: 'a', type: 'dc', pl: place(0, 0) },
@@ -82,7 +82,7 @@ describe('overlapMetrics', () => {
       ],
       [{ kind: 'insertion', from: 'b', to: 'a', insertion: 'both-loops' }],
     );
-    expect(overlapMetrics(pattern, layout).collisionCount).toBe(0);
+    expect(overlapMetrics(pattern, layout).collisionCount).toBe(1);
   });
 
   it('pomija oczka bez geometrii (magiczne kółko)', () => {
@@ -256,7 +256,7 @@ describe('edgeLengthError', () => {
       expect(m.previousEdgeCount).toBe(2);
     });
 
-    it('błąd względny |d − d*| / d*', () => {
+    it('błąd względny |d - d*| / d*', () => {
       const p = buildPattern('ch', 'ch');
       expect(edgeLengthError(p, layoutOf({ s0: [0, 0], s1: [1.5, 0] })).meanPreviousEdgeLengthError)
         .toBeCloseTo(0.5, 12);
@@ -613,7 +613,7 @@ describe('layerRegularity', () => {
 
     it('nierówne odstępy kątowe: CV odstępów (z domknięciem okręgu)', () => {
       const degs = [0, 10, 120, 180, 240, 300];
-      const gaps = [10, 110, 60, 60, 60, 60];               // ostatni: 360 − 300
+      const gaps = [10, 110, 60, 60, 60, 60];               // ostatni: 360 - 300
       const pts = polar(degs, Array(6).fill(1));
       const m = layerRegularity(mr6, layoutFrom([{ x: 0, y: 0 }, ...pts]), 'round');
       expect(m.shapeDeviation).toBeCloseTo(0, 9);

@@ -3,6 +3,7 @@ import { STITCH_GEOMETRY } from '../../model/stitchCatalog.ts';
 
 export const NODE_RADIUS = 14;
 export const EDGE_LEN = 50;
+const MIN_HOLE_DISTANCE = 0.3
 
 interface Pt {
   x: number;
@@ -58,8 +59,14 @@ export function targetDistance(edge: Edge, pattern: Pattern): number {
   switch (edge.kind) {
     case 'previous':
     case 'slip-stitch':
-    case 'surrounding':
       return Math.max(a.w / 2 + b.w / 2, MIN_DISTANCE);
+    case 'surrounding': {
+      const ring = pattern.stitches[edge.from]?.surroundingNodes ?? [];
+      const i = ring.indexOf(edge.to);
+      if (i < 0) return MIN_DISTANCE;
+      const offset = Math.abs(i - (ring.length - 1) / 2) * b.w;   // b = łańcuszek
+      return Math.max(offset, MIN_HOLE_DISTANCE);      
+    }
     case 'insertion':
       if (a.h)
         return Math.max(a.h, MIN_DISTANCE);

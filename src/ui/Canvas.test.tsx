@@ -41,15 +41,28 @@ describe('Canvas: wierzchołki', () => {
     expect(svgOf(r.container).querySelectorAll('path[marker-end="url(#arr-previous)"]')).toHaveLength(1);
   });
 
-  it('otwór pokazuje się jako „h”', () => {
+  // outdated
+  // it('otwór pokazuje się jako "h"', () => {
+  //   const r = setup();
+  //   addVertexAt(r, 0, 0);
+  //   act(() => { r.store.set(selectedTypeAtom, 'hole'); });
+  //   addVertexAt(r, 100, 100);
+  //   expect(screen.getByText('h')).toBeTruthy();
+  // });
+
+  it('otwór jest rysowany jako mały przerywany okrąg, bez etykiety', () => {
     const r = setup();
     addVertexAt(r, 0, 0);
-    act(() => { r.store.set(selectedTypeAtom, 'hole'); });
-    addVertexAt(r, 100, 100);
-    expect(screen.getByText('h')).toBeTruthy();
+    addVertexAt(r, 100, 0);
+    act(() => { r.store.set(toolAtom, 'surrounding'); });
+    fireEvent.doubleClick(nodesOf(r.container)[0]!);
+    const hole = nodesOf(r.container)[2]!;
+    expect(hole.querySelector('title')?.textContent).toContain('hole');
+    expect(hole.querySelector('text')).toBeNull();
+    expect(hole.querySelector('circle[stroke-dasharray="3 2"]')).not.toBeNull();
   });
 
-  it('klik w istniejący wierzchołek w trybie „Wierzchołki” niczego nie dodaje', () => {
+  it('klik w istniejący wierzchołek w trybie "Wierzchołki" niczego nie dodaje', () => {
     const r = setup();
     addVertexAt(r, 0, 0);
     const node = nodesOf(r.container)[0]!;
@@ -114,7 +127,7 @@ describe('Canvas: krawędzie', () => {
     expect(svgOf(r.container).querySelectorAll('path[marker-end="url(#arr-insertion)"]')).toHaveLength(1);
   });
 
-  it('insert: klik–klik (źródło, potem cel)', () => {
+  it('insert: klik-klik (źródło, potem cel)', () => {
     const r = setup();
     withStitches(r);
     act(() => { r.store.set(toolAtom, 'insertion'); });
@@ -157,16 +170,39 @@ describe('Canvas: krawędzie', () => {
     expect(svgOf(r.container).textContent).toContain('sl st');
   });
 
-  it('surrounding łączy otwór z oczkami brzegu', () => {
+  // outdated
+  // it('surrounding łączy otwór z oczkami brzegu', () => {
+  //   const r = setup();
+  //   addVertexAt(r, 0, 0);
+  //   addVertexAt(r, 100, 0);
+  //   act(() => { r.store.set(selectedTypeAtom, 'hole'); });
+  //   addVertexAt(r, 50, 100);
+  //   act(() => { r.store.set(toolAtom, 'surrounding'); });
+  //   connect(r, 2, 0);
+  //   connect(r, 2, 1);
+  //   expect(edges(r).filter((e) => e.kind === 'surrounding')).toHaveLength(2);
+  // });
+
+  it('tryb "Otwór": od pierwszego do ostatniego łańcuszka tworzy otwór z krawędziami surrounding', () => {
     const r = setup();
     addVertexAt(r, 0, 0);
     addVertexAt(r, 100, 0);
-    act(() => { r.store.set(selectedTypeAtom, 'hole'); });
-    addVertexAt(r, 50, 100);
+    addVertexAt(r, 200, 0);
     act(() => { r.store.set(toolAtom, 'surrounding'); });
-    connect(r, 2, 0);
-    connect(r, 2, 1);
-    expect(edges(r).filter((e) => e.kind === 'surrounding')).toHaveLength(2);
+    connect(r, 0, 2);
+    const hole = Object.values(r.store.get(patternAtom).stitches).find((s) => s.type === 'hole');
+    expect(hole).toBeTruthy();
+    expect(edges(r).filter((e) => e.kind === 'surrounding')).toHaveLength(3);
+  });
+
+  it('tryb "Otwór": dwukrotne kliknięcie łańcuszka tworzy otwór pod nim', () => {
+    const r = setup();
+    addVertexAt(r, 0, 0);
+    addVertexAt(r, 100, 0);
+    act(() => { r.store.set(toolAtom, 'surrounding'); });
+    fireEvent.doubleClick(nodesOf(r.container)[1]!);
+    const hole = Object.values(r.store.get(patternAtom).stitches).find((s) => s.type === 'hole');
+    expect(hole?.surroundingNodes).toEqual(['s1']);
   });
 
   it('niedozwolona krawędź nie powstaje', () => {

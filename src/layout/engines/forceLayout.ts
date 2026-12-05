@@ -1,7 +1,7 @@
-import type { Pattern, StitchId } from '../model';
-import type { StitchPlacement, Layout, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
-import { computeBounds } from './layoutUtils.ts';
-import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
+import type { Pattern, StitchId } from '../../model';
+import type { StitchPlacement, Layout, LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout.ts'
+import { computeBounds, finalizeLayout } from '../layoutUtils.ts';
+import { EDGE_LEN, targetDistance } from '../geometry/edgeGeometry.ts';
 
 
 /**
@@ -96,7 +96,7 @@ for (let k = 0; k < D.length; k++) if (D[k]! === Infinity) D[k] = maxD + 1; // n
   ordered.forEach((s, i) => {
     placements[s.id] = { x: x[i]! - cx, y: y[i]! - cy, rotation: 0, sw: 1, sh: 1 };
   });
-  return { placements, bounds: computeBounds(placements) };
+  return finalizeLayout(p, { placements, bounds: computeBounds(placements) });
 }
 
 /** Wbudowany silnik układu. Moduł algorytmiczny podmienia go własną implementacją LayoutEngine. */

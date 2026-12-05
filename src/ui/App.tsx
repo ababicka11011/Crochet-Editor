@@ -3,8 +3,9 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import {
   autoLayoutAtom, canRedoAtom, canUndoAtom, dirtyAtom, layoutAtom, loadProjectAtom, newLayerAtom,
   newPatternAtom, patternAtom, recomputeLayoutAtom, redoAtom, removeLastAtom, setAutoLayoutAtom,
-  statusAtom, undoAtom,
+  statusAtom, undoAtom, drawSymbolsAtom
 } from '../controller/store';
+import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { exportSvg } from '../persist/exportSvg';
 import { download, serializeProject } from '../persist/projectFile';
 import { Button } from './Button';
@@ -21,6 +22,7 @@ export function App() {
   const canUndo = useAtomValue(canUndoAtom);
   const canRedo = useAtomValue(canRedoAtom);
   const auto = useAtomValue(autoLayoutAtom);
+  const drawSymbols = useAtomValue(drawSymbolsAtom);
   const setAuto = useSetAtom(setAutoLayoutAtom);
   const undo = useSetAtom(undoAtom);
   const redo = useSetAtom(redoAtom);
@@ -30,22 +32,16 @@ export function App() {
   const newPattern = useSetAtom(newPatternAtom);
   const load = useSetAtom(loadProjectAtom);
   const setDirty = useSetAtom(dirtyAtom);
+  const setDrawSymbols = useSetAtom(drawSymbolsAtom);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  useKeyboardShortcuts();
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      if (e.key === 'z') { e.preventDefault(); undo(); }
-      if (e.key === 'y') { e.preventDefault(); redo(); }
-    };
     const onUnload = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); };
-    window.addEventListener('keydown', onKey);
     window.addEventListener('beforeunload', onUnload);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('beforeunload', onUnload);
-    };
-  }, [undo, redo, dirty]);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, [dirty]);
 
   const onNew = () => {
     if (dirty && !window.confirm('Masz niezapisane zmiany. Utworzyć nowy wzór mimo to?')) return;
@@ -58,7 +54,7 @@ export function App() {
         <Button onClick={onNew}>Nowy</Button>
         <Button onClick={() => fileInput.current?.click()}>Otwórz</Button>
         <Button onClick={() => { download('wzor.crochet.json', serializeProject(pattern, layout), 'application/json'); setDirty(false); }}>Zapisz</Button>
-        <Button onClick={() => download('graf.svg', exportSvg(pattern, layout), 'image/svg+xml')}>Eksportuj SVG</Button>
+        <Button onClick={() => download('graf.svg', exportSvg(pattern, layout, drawSymbols ? 'symbols' : 'graph'), 'image/svg+xml')}>Eksportuj SVG</Button>
         <Sep />
         <Button disabled={!canUndo} onClick={() => undo()}>Cofnij</Button>
         <Button disabled={!canRedo} onClick={() => redo()}>Ponów</Button>
@@ -69,6 +65,10 @@ export function App() {
         <label className="flex cursor-pointer items-center gap-1.5 text-[13px]">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           Przeliczaj po każdej zmianie
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5 text-[13px]">
+          <input type="checkbox" checked={drawSymbols} onChange={(e) => setDrawSymbols(e.target.checked)} />
+          Rysuj symbole
         </label>
         <input
           ref={fileInput} type="file" accept=".json" hidden

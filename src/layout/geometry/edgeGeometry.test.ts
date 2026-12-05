@@ -17,7 +17,7 @@ const width = (t: StitchType) => STITCH_GEOMETRY[t]?.baseWidth ?? 0;
 const height = (t: StitchType) => STITCH_GEOMETRY[t]?.baseHeight ?? 0;
 
 const ALL_TYPES: StitchType[] = ['mr', 'ch', 'sc', 'hdc', 'dc', 'tr', 'hole'];
-const SIDE_KINDS: EdgeKind[] = ['previous', 'slip-stitch', 'surrounding'];
+const SIDE_KINDS: EdgeKind[] = ['previous', 'slip-stitch'];
 const MIN_DISTANCE = 0.5;
 
 describe('edgePath', () => {
@@ -67,6 +67,10 @@ describe('edgeOffsets', () => {
 describe('targetDistance', () => {
   it('wzór testowy ma oczekiwane typy pod oczekiwanymi id', () => {
     for (const t of ALL_TYPES) expect(pattern.stitches[ID[t]]?.type).toBe(t);
+  });
+
+  it('surrounding bez ringa: minimum', () => {
+    expect(dist('surrounding', 'sc', 'dc')).toBe(MIN_DISTANCE);
   });
 
   describe('previous / slip-stitch / surrounding: połowa sumy szerokości', () => {

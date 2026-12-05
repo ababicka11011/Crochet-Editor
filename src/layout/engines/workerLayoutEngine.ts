@@ -1,5 +1,5 @@
-import type { Pattern } from '../model';
-import type { LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout';
+import type { Pattern } from '../../model';
+import type { LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout';
 
 export interface LayoutRequest {
   requestId: number;
@@ -35,10 +35,13 @@ class LayoutWorkerClient {
     try {
       worker = this.ensureWorker();
     } catch (e) {
-      return Promise.resolve({ ok: false, error: `Nie udało się uruchomić workera: ${String(e)}` });
+      return Promise.resolve({
+        ok: false,
+        error: `Nie udało się uruchomić workera: ${String(e)}`,
+      });
     }
-    const requestId = this.nextRequestId++;
 
+    const requestId = this.nextRequestId++;
     return new Promise((resolve) => {
       this.pending.set(requestId, resolve);
       try {
@@ -46,9 +49,11 @@ class LayoutWorkerClient {
         this.t0 = performance.now();
         worker.postMessage(msg);
       } catch (e) {
-        // DataCloneError - w danych jest coś, czego nie da się skopiować do workera
         this.pending.delete(requestId);
-        resolve({ ok: false, error: `Nie udało się wysłać danych do workera: ${String(e)}` });
+        resolve({
+          ok: false,
+          error: `Nie udało się wysłać danych do workera: ${String(e)}`,
+        });
       }
     });
   }
@@ -56,7 +61,7 @@ class LayoutWorkerClient {
   private ensureWorker(): Worker {
     if (this.worker) return this.worker;
 
-    const w = new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('../layout.worker.ts', import.meta.url), { type: 'module' });
 
     w.onmessage = (ev: MessageEvent<LayoutResponse>) => {
       const resolve = this.pending.get(ev.data.requestId);

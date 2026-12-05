@@ -81,7 +81,7 @@ describe('konwencja obrotu (SVG: oś y w dół, obrót 0 = symbol pionowo)', () 
     expect(rotationFromUp({ x: 5, y: -5 })).toBeCloseTo(rotationFromUp({ x: 1, y: -1 }), 12);
   });
 
-  it('wynik w przedziale (−pi, pi]', () => {
+  it('wynik w przedziale (-pi, pi]', () => {
     expect(rotationFromUp({ x: 0, y: 1 })).toBeCloseTo(Math.PI, 12);   // góra w dół ekranu
     expect(rotationFromDirection({ x: -1, y: 0 })).toBeCloseTo(Math.PI, 12);
   });

@@ -1,5 +1,5 @@
 import type { LayoutEngine, LayoutResult } from '../contracts/Layout';
-import type { LayoutRequest, LayoutResponse } from './workerLayoutEngine';
+import type { LayoutRequest, LayoutResponse } from './engines/workerLayoutEngine';
 
 /** Obsługa jednego żądania układu - bez zależności od środowiska workera. */
 export async function handleLayoutRequest(

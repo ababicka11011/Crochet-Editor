@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { ForceLayoutEngine } from "./forceLayout";
+import { ForceLayoutEngine } from "./engines/forceLayout";
 import { emptyPattern } from "../model/pattern";
 import { computeMetrics, layerRegularity } from "./metrics";
 import type { Pattern } from '../model';
 import type { LayerKind } from './metrics';
-import { D3LayoutEngine } from "./d3Layout";
-import { ColaLayoutEngine } from "./colaLayout";
+import { D3LayoutEngine } from "./engines/d3Layout";
+import { ColaLayoutEngine } from "./engines/colaLayout";
 
 interface Fixture { name: string; pattern: Pattern; layerKind: LayerKind }
 
@@ -106,5 +106,5 @@ magiczne kółko + 3 okrążenia z dodawaniem (okrążenia),
 okrążenia z łukami z łańcuszków i wbiciem w otwór (serwetka),
 rząd z łączeniem oczek (zwężanie),
 warstwa mieszana: półsłupki i słupki podwójne w jednym okrążeniu,
-większy wzór ~300–500 oczek (do testu czasu i lokalności).
+większy wzór ~300-500 oczek (do testu czasu i lokalności).
 */

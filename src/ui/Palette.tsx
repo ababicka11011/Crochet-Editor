@@ -1,14 +1,14 @@
 import { useAtom, useSetAtom, useAtomValue } from 'jotai';
-import { patternAtom, selectedTypeAtom, toolAtom, engineListAtom, engineIdAtom, selectEngineAtom } from '../controller/store';
+import { patternAtom, selectedTypeAtom, showDeformationsAtom, toolAtom, engineListAtom, engineIdAtom, selectEngineAtom } from '../controller/store';
 import type { Tool } from '../controller/store';
 import { CATALOG, PALETTE_TYPES } from '../model/stitchCatalog';
 import { Button } from './Button';
 
-const TOOLS: { id: Tool; label: string; hint: string }[] = [
-  { id: 'vertex', label: 'Wierzchołki', hint: 'Kliknij puste miejsce, aby dodać wierzchołek (z krawędzią previous do bieżącego). Przeciągnij wierzchołek, aby go przesunąć.' },
-  { id: 'insertion', label: 'Krawędź: insert', hint: 'Przeciągnij od oczka do punktu, w który jest wbite (albo kliknij oba po kolei). Bieżący wierzchołek się nie zmienia.' },
-  { id: 'slip-stitch', label: 'Krawędź: slip stitch', hint: 'Zacznij od bieżącego wierzchołka (pierścień) i wskaż cel. Cel staje się bieżącym wierzchołkiem.' },
-  { id: 'surrounding', label: 'Krawędź: surrounding', hint: 'Przeciągnij od otworu (hole) do oczka na jego brzegu (albo kliknij oba po kolei). Powtórz dla każdego oczka brzegu. Bieżący wierzchołek się nie zmienia.' },
+const TOOLS: { id: Tool; label: string; key: string; hint: string }[] = [
+  { id: 'vertex', label: 'Wierzchołki', key: 'v', hint: 'Kliknij puste miejsce, aby dodać wierzchołek (z krawędzią previous do bieżącego). Przeciągnij wierzchołek, aby go przesunąć.' },
+  { id: 'insertion', label: 'Krawędź: insert', key: 'i', hint: 'Przeciągnij od oczka do punktu, w który jest wbite (albo kliknij oba po kolei). Bieżący wierzchołek się nie zmienia.' },
+  { id: 'slip-stitch', label: 'Krawędź: slip stitch', key: 'l', hint: 'Zacznij od bieżącego wierzchołka (pierścień) i wskaż cel. Cel staje się bieżącym wierzchołkiem.' },
+  { id: 'surrounding', label: 'Otwór', key: 'o', hint: 'Kliknij pierwszy i ostatni łańcuszek łuku, aby utworzyć pod nim otwór. Potem wbijaj oczka w otwór tak jak w zwykłe oczko.' },
 ];
 
 const h2 = 'mb-1.5 mt-4 text-[13px] font-bold first:mt-0';
@@ -16,6 +16,7 @@ const h2 = 'mb-1.5 mt-4 text-[13px] font-bold first:mt-0';
 export function Palette() {
   const [tool, setTool] = useAtom(toolAtom);
   const [type, setType] = useAtom(selectedTypeAtom);
+  const [showDeformations, setShowDeformations] = useAtom(showDeformationsAtom);
   const pattern = useAtomValue(patternAtom);
   const cursor = pattern.cursor ? pattern.stitches[pattern.cursor] : undefined;
   const hint = TOOLS.find((t) => t.id === tool)?.hint;
@@ -28,8 +29,17 @@ export function Palette() {
       <h2 className={h2}>Tryb</h2>
       <div className="grid gap-1">
         {TOOLS.map((t) => (
-          <Button key={t.id} active={t.id === tool} className="text-left" onClick={() => setTool(t.id)}>
+          <Button 
+            key={t.id} 
+            active={t.id === tool} 
+            aria-keyshortcuts={t.key} 
+            className="flex w-full items-center gap-2 text-left" 
+            onClick={() => setTool(t.id)}
+          >
             {t.label}
+            <kbd className="ml-auto inline-grid size-5 flex-none place-items-center rounded-sm border border-neutral-400 bg-white font-mono text-[11px] leading-none text-neutral-600">
+              {t.key}
+            </kbd>
           </Button>
         ))}
       </div>
@@ -41,6 +51,7 @@ export function Palette() {
           <li key={t}>
             <Button
               active={t === type}
+              aria-keyshortcuts={(PALETTE_TYPES.indexOf(t) + 1).toString()}
               pad="px-1.5 py-1"
               className="flex w-full items-center gap-2 text-left text-[12.5px]"
               onClick={() => { setType(t); setTool('vertex'); }}
@@ -49,6 +60,9 @@ export function Palette() {
                 {t}
               </span>
               <span>{CATALOG[t].label}</span>
+              <kbd className="ml-auto inline-grid size-5 flex-none place-items-center rounded-sm border border-neutral-400 bg-white font-mono text-[11px] leading-none text-neutral-600">
+                {PALETTE_TYPES.indexOf(t) + 1}
+              </kbd>
             </Button>
           </li>
         ))}
@@ -69,6 +83,7 @@ export function Palette() {
           slip stitch
         </li>
         <li className="flex items-center gap-2">
+          {/* <svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" strokeWidth={1.5} strokeDasharray="5 3" className="stroke-neutral-500" /></svg> */}
           <svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" strokeWidth={1.5} strokeDasharray="2 3" className="stroke-neutral-500" /></svg>
           surrounding
         </li>
@@ -109,6 +124,15 @@ export function Palette() {
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </div>
+      <label className="mt-4 flex cursor-pointer items-center gap-2 text-[13px]">
+        <input
+          type="checkbox"
+          checked={showDeformations}
+          onChange={(e) => setShowDeformations(e.target.checked)}
+          className="cursor-pointer accent-black"
+        />
+        Pokaż deformacje
+      </label>
     </aside>
   );
 }

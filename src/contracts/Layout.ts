@@ -1,7 +1,7 @@
 import type { StitchId, Pattern } from "../model";
-import { ForceLayoutEngine } from '../layout/forceLayout';
-import { D3LayoutEngine } from '../layout/d3Layout.ts';
-import { ColaLayoutEngine } from "../layout/colaLayout.ts";
+import { ForceLayoutEngine } from '../layout/engines/forceLayout';
+import { D3LayoutEngine } from '../layout/engines/d3Layout.ts';
+import { ColaLayoutEngine } from "../layout/engines/colaLayout.ts";
 
 export interface StitchPlacement {
   x: number;        // środek symbolu, jednostki modelu

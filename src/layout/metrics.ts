@@ -10,7 +10,7 @@
  * czyli punkt, w który wbija się kolejne oczko (zob. contracts/Layout).
  */
 import type { Layout, StitchPlacement } from '../contracts/Layout';
-import type { Edge, Pattern, StitchId } from '../model';
+import type { Edge, Pattern, StitchId, StitchType } from '../model';
 import { firstStitch, parentsOf } from '../model/patternQueries';
 import { STITCH_GEOMETRY } from '../model/stitchCatalog';
 import { EDGE_LEN } from './geometry/edgeGeometry';
@@ -22,12 +22,15 @@ import { type Vec, add, angleBetween, average, dot, normalize, scale, sub, upFro
  * kolizje liczymy na mniejszym obrysie, który faktycznie widać na schemacie.
  * Wartości dobrać do symboli SVG (te same współczynniki powinien stosować renderer).
  */
-export const SYMBOL_SCALE_W = 0.6;
-export const SYMBOL_SCALE_H = 0.9;
+export const SYMBOL_SCALE_W = 0.5;
+export const SYMBOL_SCALE_H = 0.7;
 /** Grubość obrysu łańcuszka (w katalogu ma wysokość 0), w jednostkach modelu. */
 export const CHAIN_THICKNESS = 0.5;
 /** Nachodzenie mniejsze niż ten ułamek szerokości mniejszego symbolu nie jest kolizją. */
 export const OVERLAP_TOLERANCE = 0.05;
+
+/** Dla oczek wbitych w to samo oczko sprawdzamy tylko tę część wysokości, licząc od góry symbolu. */
+const SIBLING_TOP_FRACTION = 0.3;
 
 // ---------------------------------------------------------------------------
 // Typy wyników
@@ -114,7 +117,7 @@ export interface LayoutMetrics {
   layerRegularityMetrics: LayerRegularityMetrics | null
 }
 
-const toModel = (l: Layout): Layout => ({
+export const toModel = (l: Layout): Layout => ({
   bounds: l.bounds,
   placements: Object.fromEntries(Object.entries(l.placements)
     .map(([id, p]) => [id, { ...p, x: p.x / EDGE_LEN, y: p.y / EDGE_LEN }])),
@@ -138,7 +141,7 @@ function symbolBox(type: keyof typeof STITCH_GEOMETRY, pl: StitchPlacement): Box
   const cos = Math.cos(pl.rotation);
   const sin = Math.sin(pl.rotation);
   // pozycja to górna krawędź symbolu, więc środek prostokąta leży pół wysokości
-  // niżej, w kierunku przeciwnym do "góry" symbolu: c = pozycja − n * (h / 2)
+  // niżej, w kierunku przeciwnym do "góry" symbolu: c = pozycja - n * (h / 2)
   const c = sub({ x: pl.x, y: pl.y }, scale(upFromRotation(pl.rotation), h / 2))
   return {
     c: c,
@@ -147,6 +150,12 @@ function symbolBox(type: keyof typeof STITCH_GEOMETRY, pl: StitchPlacement): Box
     ux: { x: cos, y: sin },
     uy: { x: -sin, y: cos },
   };
+}
+
+/** Górna część prostokąta (uy wskazuje w stronę podstawy symbolu). */
+function topPart(b: Box, fraction: number): Box {
+  const hh = b.hh * fraction;
+  return { ...b, hh, c: sub(b.c, scale(b.uy, b.hh - hh)) };
 }
 
 /** Promień rzutu prostokąta na oś `axis` (jednostkową). */
@@ -211,6 +220,92 @@ const cv = (xs: number[]) => {
   const m = mean(xs);
   return m === 0 ? 0 : std(xs) / m;
 };
+
+/** Wywołuje `visit` dla każdej pary kolidujących symboli (głębokość względna > tolerancji). */
+function forEachCollision(
+  pattern: Pattern, layout: Layout,
+  visit: (a: StitchId, b: StitchId, relative: number) => void,
+): number /* liczba symboli branych pod uwagę */ {
+  const items: { id: StitchId; box: Box }[] = [];
+  for (const s of Object.values(pattern.stitches)) {
+    const pl = layout.placements[s.id];
+    if (!pl) continue;
+    const box = symbolBox(s.type, pl);
+    if (box && box.hw > 0 && box.hh > 0) items.push({ id: s.id, box });
+  }
+  
+  // pary oczek wbitych w to samo oczko (rodzeństwo)
+  const childrenOf = new Map<StitchId, StitchId[]>();
+  for (const e of pattern.edges) {
+    if (e.kind !== 'insertion') continue;
+    const list = childrenOf.get(e.to);
+    if (list) list.push(e.from); else childrenOf.set(e.to, [e.from]);
+  }
+  const siblings = new Set<string>();
+  for (const kids of childrenOf.values()) {
+    for (let i = 0; i < kids.length; i++)
+      for (let j = i + 1; j < kids.length; j++) siblings.add(pairKey(kids[i]!, kids[j]!));
+  }
+
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i]!, b = items[j]!;
+      const key = pairKey(a.id, b.id);
+      const sib = siblings.has(key);
+      const boxA = sib ? topPart(a.box, SIBLING_TOP_FRACTION) : a.box;
+      const boxB = sib ? topPart(b.box, SIBLING_TOP_FRACTION) : b.box;
+      const relative = overlapDepth(boxA, boxB) / (2 * Math.min(a.box.hw, b.box.hw));
+      if (relative > OVERLAP_TOLERANCE) visit(a.id, b.id, relative);
+    }
+  }
+  return items.length;
+}
+
+/** Największa względna głębokość kolizji dla każdego kolidującego oczka. */
+export function overlapByStitch(pattern: Pattern, layout: Layout): Map<StitchId, number> {
+  const out = new Map<StitchId, number>();
+  forEachCollision(pattern, layout, (a, b, rel) => {
+    out.set(a, Math.max(out.get(a) ?? 0, rel));
+    out.set(b, Math.max(out.get(b) ?? 0, rel));
+  });
+  return out;
+}
+
+export type Severity = 'none' | 'mild' | 'strong';
+
+export interface Deformation {
+  level: Severity;
+  reasons: string[];
+}
+
+const worst = (a: Severity, b: Severity): Severity =>
+  a === 'strong' || b === 'strong' ? 'strong' : a === 'mild' || b === 'mild' ? 'mild' : 'none';
+
+/** @param overlap  największa względna głębokość kolizji z overlapByStitch (brak = 0) */
+export function deformationOf(type: StitchType, pl: StitchPlacement, overlap = 0): Deformation {
+  let level: Severity = 'none';
+  const reasons: string[] = [];
+
+  // proporcje symbolu
+  const g = STITCH_GEOMETRY[type];
+  if (g && g.baseHeight > 0) {
+    const ratio = (g.baseHeight * pl.sh) / (g.baseWidth * pl.sw);
+    const lo = g.minRatio ?? 0, hi = g.maxRatio ?? Infinity;
+    if (ratio < lo || ratio > hi) {
+      const off = ratio < lo ? lo / ratio : ratio / hi;
+      level = worst(level, off < 1.25 ? 'mild' : 'strong');
+      reasons.push(`proporcje ${ratio.toFixed(2)} poza [${lo}, ${hi}]`);
+    }
+  }
+
+  // nakładanie z innym oczkiem
+  if (overlap > OVERLAP_TOLERANCE) {
+    level = worst(level, overlap < 0.25 ? 'mild' : 'strong');
+    reasons.push(`nachodzi na sąsiada (${Math.round(overlap * 100)}% szerokości)`);
+  }
+
+  return { level, reasons };
+}
 
 /**
  * Regularność jednego okrążenia względem środka wzoru `c`:
@@ -288,45 +383,16 @@ const pairKey = (a: StitchId, b: StitchId) => (a < b ? `${a}|${b}` : `${b}|${a}`
  * (oczko i punkt wbicia stykają się z definicji: podstawa leży na górze rodzica).
  */
 export function overlapMetrics(pattern: Pattern, layout: Layout): OverlapMetrics {
-  const items: { id: StitchId; box: Box }[] = [];
-  for (const s of Object.values(pattern.stitches)) {
-    const pl = layout.placements[s.id];
-    if (!pl) continue;
-    const box = symbolBox(s.type, pl);
-    if (box && box.hw > 0 && box.hh > 0) items.push({ id: s.id, box });
-  }
-
-  // pary oczko - punkt wbicia: ich styk nie jest kolizją
-  const touching = new Set<string>();
-  for (const e of pattern.edges) {
-    if (e.kind === 'insertion') touching.add(pairKey(e.from, e.to));
-  }
-
-  let collisionCount = 0;
-  let depthSum = 0;
+  let collisionCount = 0, depthSum = 0;
   const colliding = new Set<StitchId>();
-
-  // wszystkie pary symboli: O(n^2), wystarczające dla kilkuset oczek
-  for (let i = 0; i < items.length; i++) {
-    for (let j = i + 1; j < items.length; j++) {
-      const a = items[i]!;
-      const b = items[j]!;
-      if (touching.has(pairKey(a.id, b.id))) continue;
-      const depth = overlapDepth(a.box, b.box);
-      const ref = 2 * Math.min(a.box.hw, b.box.hw); // szerokość mniejszego symbolu
-      // głębokość względna, żeby próg tolerancji nie zależał od rozmiaru symboli
-      const relative = depth / ref;
-      if (relative > OVERLAP_TOLERANCE) {
-        collisionCount++;
-        depthSum += relative;
-        colliding.add(a.id);
-        colliding.add(b.id);
-      }
-    }
-  }
-
+  const n = forEachCollision(pattern, layout, (a, b, rel) => {
+    collisionCount++;
+    depthSum += rel;
+    colliding.add(a);
+    colliding.add(b);
+  });
   return {
-    overlapRatio: items.length === 0 ? 0 : colliding.size / items.length,
+    overlapRatio: n === 0 ? 0 : colliding.size / n,
     collisionCount,
     meanOverlapDepth: collisionCount === 0 ? 0 : depthSum / collisionCount,
     collidingIds: [...colliding],

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LayoutResult } from '../contracts/Layout';
-import { buildPattern, layoutOf } from '../utils/test-utils';
+import type { LayoutResult } from '../../contracts/Layout';
+import { buildPattern, layoutOf } from '../../utils/test-utils';
 import type { LayoutRequest, LayoutResponse } from './workerLayoutEngine';
 
 // setup.ts podmienia ten moduł dla pozostałych testów - tutaj testujemy prawdziwy

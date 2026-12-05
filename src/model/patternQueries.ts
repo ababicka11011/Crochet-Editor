@@ -30,3 +30,21 @@ export function firstStitch(pattern: Pattern): Stitch | null {
   }
   return first;
 }
+
+/**
+ * Oczka od `a` do `b` (włącznie) po krawędziach previous, w kolejności wykonania.
+ * Kolejność argumentów dowolna. null, jeśli `b` nie leży na ścieżce wstecz od `a` (lub odwrotnie).
+ */
+export function stitchesBetween(p: Pattern, a: StitchId, b: StitchId): StitchId[] | null {
+  const sa = p.stitches[a], sb = p.stitches[b];
+  if (!sa || !sb) return null;
+  const [first, last] = sa.order <= sb.order ? [a, b] : [b, a];
+  const path: StitchId[] = [last];
+  let cur: StitchId | undefined = last;
+  while (cur !== first) {
+    cur = previousOf(p, cur!) ?? undefined;
+    if (cur === undefined) return null;
+    path.push(cur);
+  }
+  return path.reverse();
+}

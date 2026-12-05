@@ -17,7 +17,7 @@ function sample() {
 
 describe('exportSvg', () => {
   it('pusty wzór daje poprawny, pusty SVG', () => {
-    const svg = exportSvg(emptyPattern(), emptyLayout());
+    const svg = exportSvg(emptyPattern(), emptyLayout(), "graph");
     expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).toContain('viewBox="-50 -50 100 100"');
     expect(count(svg, /<circle/g)).toBe(0);
@@ -25,7 +25,7 @@ describe('exportSvg', () => {
 
   it('rysuje kółko i etykietę dla każdego wierzchołka (hole jako „h”)', () => {
     const { p, layout } = sample();
-    const svg = exportSvg(p, layout);
+    const svg = exportSvg(p, layout, "graph");
     expect(count(svg, /<circle/g)).toBe(4);
     expect(count(svg, />ch<\/text>/g)).toBe(3);
     expect(count(svg, />h<\/text>/g)).toBe(1);
@@ -34,7 +34,7 @@ describe('exportSvg', () => {
 
   it('rysuje wszystkie krawędzie z grotami i właściwymi stylami', () => {
     const { p, layout } = sample();
-    const svg = exportSvg(p, layout);
+    const svg = exportSvg(p, layout, "graph");
     expect(count(svg, /marker-end=/g)).toBe(4);
     for (const k of ['previous', 'insertion', 'slip-stitch', 'surrounding']) {
       expect(svg).toContain(`id="a-${k}"`);
@@ -47,14 +47,14 @@ describe('exportSvg', () => {
 
   it('viewBox obejmuje cały graf z marginesem, niezależnie od widoku', () => {
     const { p, layout } = sample();
-    expect(exportSvg(p, layout)).toContain('viewBox="-30 -30 260 160"');
+    expect(exportSvg(p, layout, "graph")).toContain('viewBox="-30 -30 260 160"');
   });
 
   it('pomija krawędzie między stykającymi się kółkami oraz wierzchołki bez pozycji', () => {
     const p = buildPattern('ch', 'ch');
-    const close = exportSvg(p, layoutOf({ s0: [0, 0], s1: [10, 0] }));
+    const close = exportSvg(p, layoutOf({ s0: [0, 0], s1: [10, 0] }),"graph");
     expect(count(close, /marker-end=/g)).toBe(0);
-    const partial = exportSvg(p, layoutOf({ s0: [0, 0] }));
+    const partial = exportSvg(p, layoutOf({ s0: [0, 0] }),"graph");
     expect(count(partial, /<circle/g)).toBe(1);
   });
 });

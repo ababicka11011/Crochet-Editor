@@ -5,24 +5,27 @@ import { addVertexAtom, engineIdAtom, selectedTypeAtom, toolAtom } from '../cont
 import { Palette } from './Palette';
 import { renderWithStore } from './test-helpers';
 import { DEFAULT_ENGINE_ID, ENGINES } from '../contracts/Layout';
-import { WorkerLayoutEngine } from '../layout/workerLayoutEngine';
+import { WorkerLayoutEngine } from '../layout/engines/workerLayoutEngine';
 
 afterEach(cleanup);
 
 const fact = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
 
 describe('Palette', () => {
-  it('pokazuje wszystkie tryby i typy wierzchołków (w tym otwór)', () => {
+  it('pokazuje wszystkie tryby i typy wierzchołków', () => {
     renderWithStore(<Palette />);
-    for (const name of ['Wierzchołki', 'Krawędź: insert', 'Krawędź: slip stitch', 'Krawędź: surrounding']) {
+    // nazwa przycisku zawiera teraz też skrót klawiszowy
+    for (const name of [/^Wierzchołki/, /^Krawędź: insert/, /^Krawędź: slip stitch/, /^Otwór/]) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    for (const label of ['Łańcuszek', 'Półsłupek', 'Słupek półpodwójny', 'Słupek', 'Słupek podwójny', 'Magiczne kółko', 'Otwór']) {
+    for (const label of ['Łańcuszek', 'Półsłupek', 'Słupek półpodwójny', 'Słupek', 'Słupek podwójny', 'Magiczne kółko']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
+    // "Otwór" jest już tylko trybem, a nie typem wierzchołka
+    expect(screen.getAllByText('Otwór')).toHaveLength(1);
   });
 
-  it('wybór typu ustawia typ wierzchołka i wraca do trybu „Wierzchołki”', () => {
+  it('wybór typu ustawia typ wierzchołka i wraca do trybu "Wierzchołki"', () => {
     const { store } = renderWithStore(<Palette />);
     act(() => { store.set(toolAtom, 'insertion'); });
     fireEvent.click(screen.getByText('Słupek'));
@@ -32,12 +35,12 @@ describe('Palette', () => {
 
   it('przyciski trybów zmieniają tryb i podpowiedź', () => {
     const { store } = renderWithStore(<Palette />);
-    fireEvent.click(screen.getByRole('button', { name: 'Krawędź: slip stitch' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Krawędź: slip stitch/ }));
     expect(store.get(toolAtom)).toBe('slip-stitch');
     expect(screen.getByText(/Zacznij od bieżącego wierzchołka/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Krawędź: surrounding' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Otwór/ }));
     expect(store.get(toolAtom)).toBe('surrounding');
-    expect(screen.getByText(/od otworu \(hole\)/)).toBeTruthy();
+    expect(screen.getByText(/pierwszy i ostatni łańcuszek/)).toBeTruthy();
   });
 
   it('liczniki odzwierciedlają stan wzoru', () => {

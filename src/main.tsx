@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App';
-import { layoutWorker } from './layout/workerLayoutEngine';
+import { layoutWorker } from './layout/engines/workerLayoutEngine';
 import './ui/styles.css';
 
 // Wczytanie modułów workera równolegle z pierwszym renderem

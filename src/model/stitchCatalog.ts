@@ -9,7 +9,7 @@ export interface StitchGeometry {
 }
 
 export const STITCH_GEOMETRY: Record<StitchType, StitchGeometry | undefined> = {
-  ch: { type: 'ch', baseWidth: 1, baseHeight: 0 },
+  ch: { type: 'ch', baseWidth: 1, baseHeight: 0.0 },
   sc: { type: 'sc', baseWidth: 1, baseHeight: 1, minRatio: 0.8, maxRatio: 1.2 },
   hdc: { type: 'hdc', baseWidth: 1, baseHeight: 1.5, minRatio: 1.2, maxRatio: 1.8 },
   dc: { type: 'dc', baseWidth: 1, baseHeight: 2, minRatio: 1.6, maxRatio: 2.4 },
@@ -43,7 +43,7 @@ export const CATALOG: Record<StitchType, StitchInfo> = {
   hole: { label: 'Otwór', short: 'h', canInsert: false },
 };
 
-export const PALETTE_TYPES: StitchType[] = ['ch', 'sc', 'hdc', 'dc', 'tr', 'mr', 'hole'];
+export const PALETTE_TYPES: StitchType[] = ['ch', 'sc', 'hdc', 'dc', 'tr', 'mr'];
 
 export const LAYER_COLORS = ['#3b4fb8', '#c0392b', '#1f8a5b', '#b7791f', '#8e44ad', '#16808f'];
 export const layerColor = (layer: number) =>

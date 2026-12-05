@@ -1,8 +1,8 @@
-import type { Pattern, StitchId } from '../model';
-import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
-import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from './layoutUtils.ts';
-import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
-import { STITCH_GEOMETRY } from '../model/stitchCatalog.ts';
+import type { Pattern, StitchId } from '../../model';
+import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout.ts'
+import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from '../layoutUtils.ts';
+import { EDGE_LEN, targetDistance } from '../geometry/edgeGeometry.ts';
+import { STITCH_GEOMETRY } from '../../model/stitchCatalog.ts';
 import { Layout as ColaLayout } from 'webcola';
 
 interface ColaNode {
@@ -54,7 +54,6 @@ function colaLayout(pattern: Pattern, options?: LayoutOptions): LayoutResult {
       };
     });
 
-    // krawędzie: tylko previous i insertion, długość między środkami
     const links: ColaLink[] = pattern.edges
       .filter((e) => index.has(e.from) && index.has(e.to))
       .map((e) => ({

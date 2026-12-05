@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
 // W Node i jsdom nie ma Web Workera - silniki liczą w bieżącym wątku.
-vi.mock('../layout/workerLayoutEngine.ts', async () => {
+vi.mock('../layout/engines/workerLayoutEngine.ts', async () => {
   const { ENGINES } = await import('../contracts/Layout');
   class WorkerLayoutEngine {
     id: string;

@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { buildPattern, must } from '../utils/test-utils';
 import { addEdge, addVertex, emptyPattern, removeLastStitch, startNewLayer } from './pattern';
-import type { Edge, Pattern } from '.';
+import type { Pattern } from '.';
+
+function build(...types: Parameters<typeof addVertex>[1][]): Pattern {
+  let p = emptyPattern();
+  for (const t of types) {
+    const r = addVertex(p, t);
+    if (!r.ok) throw new Error(r.error);
+    p = r.value;
+  }
+  return p;
+}
 
 describe('addVertex', () => {
   it('pierwszy wierzchołek musi być ch lub mr', () => {
@@ -10,7 +20,6 @@ describe('addVertex', () => {
     }
     expect(addVertex(emptyPattern(), 'ch').ok).toBe(true);
     expect(addVertex(emptyPattern(), 'mr').ok).toBe(true);
-    expect(addVertex(emptyPattern(), 'ch').ok).toBe(true);
   });
 
   it('nowy wierzchołek dostaje krawędź previous do bieżącego i staje się bieżącym', () => {
@@ -26,14 +35,28 @@ describe('addVertex', () => {
     const p = buildPattern('ch', 'ch', 'ch', 'hole');
     expect(p.cursor).toBe('s2');
     expect(p.stitches['s3']?.type).toBe('hole');
-    expect(p.edges.some((e: Edge) => e.from === 's3' || e.to === 's3')).toBe(false);
-    const next = must<Pattern>(addVertex(p, 'sc'));
+    expect(p.edges.some((e) => e.from === 's3' || e.to === 's3')).toBe(false);
+    const next = must(addVertex(p, 'sc'));
     expect(next.edges.at(-1)).toEqual({ kind: 'previous', from: 's4', to: 's2' });
   });
 
+  it('insert: odrzuca ch jako źródło i przyszły cel', () => {
+    const p = build('ch', 'ch', 'sc');
+    expect(addEdge(p, 'insertion', 's1', 's0').ok).toBe(false); // ch
+    expect(addEdge(p, 'insertion', 's0', 's2').ok).toBe(false);
+  });
+
+  it('pozwala na dodanie wielokrotnych krawędzi insert', () => {
+    const p = build('ch', 'ch', 'sc');
+    const once = addEdge(p, 'insertion', 's2', 's0');
+    expect(once.ok).toBe(true)
+    const twice = addEdge(p, 'insertion', 's2', 's0');
+    expect(twice.ok).toBe(true)
+  });
+
   it('nowy wierzchołek dostaje numer bieżącej warstwy', () => {
-    const p = must<Pattern>(startNewLayer(buildPattern('ch')));
-    expect(must<Pattern>(addVertex(p, 'ch')).stitches['s1']?.layer).toBe(2);
+    const p = must(startNewLayer(buildPattern('ch')));
+    expect(must(addVertex(p, 'ch')).stitches['s1']?.layer).toBe(2);
   });
 
   it('nie mutuje poprzedniej wersji wzoru', () => {
@@ -58,8 +81,19 @@ describe('addEdge: insertion', () => {
 
   it('odrzuca źródło, które nie może się wbijać (ch, mr, hole)', () => {
     expect(addEdge(buildPattern('ch', 'ch'), 'insertion', 's1', 's0').ok).toBe(false);
-    expect(addEdge(buildPattern('ch', 'mr'), 'insertion', 's1', 's0').ok).toBe(false);
+    // nie można dodać magicznego kółka w środku wzoru
+    // expect(addEdge(buildPattern('ch', 'mr'), 'insertion', 's1', 's0').ok).toBe(false);
+    // hole jest zbuggowane w obecnej wersji 
     expect(addEdge(buildPattern('ch', 'ch', 'hole'), 'insertion', 's2', 's0').ok).toBe(false);
+  });
+
+  it('magiczne kółko (mr) można dodać tylko na początku wzoru', () => {
+    expect(addVertex(buildPattern('ch'), 'mr').ok).toBe(false);
+  });
+
+  it('nowy wierzchołek dostaje numer bieżącej warstwy', () => {
+    const p = must<Pattern>(startNewLayer(buildPattern('ch')));
+    expect(must<Pattern>(addVertex(p, 'ch')).stitches['s1']?.layer).toBe(2);
   });
 
   it('odrzuca cel utworzony później, duplikat, pętlę i nieistniejący wierzchołek', () => {
@@ -67,13 +101,21 @@ describe('addEdge: insertion', () => {
     expect(addEdge(p, 'insertion', 's2', 's2').ok).toBe(false);
     expect(addEdge(p, 'insertion', 's2', 'nie-ma').ok).toBe(false);
     expect(addEdge(p, 'insertion', 'nie-ma', 's0').ok).toBe(false);
-    const once = must<Pattern>(addEdge(p, 'insertion', 's2', 's0'));
-    expect(addEdge(once, 'insertion', 's2', 's0').ok).toBe(false);
+    // nieaktualne: krawędzie mogą być powielone
+    // const once = must(addEdge(p, 'insertion', 's2', 's0'));
+    // expect(addEdge(once, 'insertion', 's2', 's0').ok).toBe(false);
     const future = buildPattern('ch', 'sc', 'ch');
     expect(addEdge(future, 'insertion', 's1', 's2').ok).toBe(false);
   });
 
-  it('nie mutuje poprzedniej wersji wzoru', () => {
+  it('dodanie wierzchołka nie mutuje poprzedniej wersji wzoru', () => {
+    const p = buildPattern('ch', 'ch');
+    addVertex(p, 'ch');
+    expect(Object.keys(p.stitches)).toHaveLength(2);
+    expect(p.edges).toHaveLength(1);
+  });
+
+  it('dodanie krawędzi nie mutuje poprzedniej wersji wzoru', () => {
     const p = buildPattern('ch', 'ch', 'sc');
     addEdge(p, 'insertion', 's2', 's0');
     expect(p.edges).toHaveLength(2);
@@ -140,6 +182,12 @@ describe('removeLastStitch', () => {
     expect(p.cursor).toBe('s1');
   });
 
+  // it('po slip stitchu bieżący wierzchołek (nie najnowszy) zostaje', () => {
+  //   const slipped = must(addEdge(buildPattern('ch', 'ch', 'ch'), 'slip-stitch', 's2', 's0'));
+  //   const p = must(removeLastStitch(slipped));
+  //   expect(p.cursor).toBe('s0');
+  //   expect(p.edges).toEqual([{ kind: 'previous', from: 's1', to: 's0' }]);
+  // });
   it('po slip stitchu usuwa slip stitch zamiast najnowszego wierzchołka', () => {
     const slipped = must<Pattern>(addEdge(buildPattern('ch', 'ch', 'ch'), 'slip-stitch', 's2', 's0'));
     const p = must<Pattern>(removeLastStitch(slipped));

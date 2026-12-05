@@ -1,10 +1,10 @@
-import type { Pattern, StitchId, EdgeKind } from '../model';
-import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../contracts/Layout.ts'
-import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from './layoutUtils.ts';
-import { EDGE_LEN, targetDistance } from './geometry/edgeGeometry.ts';
-import { type SimulationNodeDatum, type SimulationLinkDatum, forceSimulation, forceLink, forceManyBody } from 'd3-force';
-import { firstStitch } from '../model/patternQueries.ts';
-import { average, sub } from './geometry/vec.ts';
+import type { Pattern, StitchId, EdgeKind } from '../../model';
+import type { StitchPlacement, LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout.ts'
+import { emptyLayout, computeBounds, placeNewStitches, finalizeLayout } from '../layoutUtils.ts';
+import { EDGE_LEN, targetDistance } from '../geometry/edgeGeometry.ts';
+import { type SimulationNodeDatum, type SimulationLinkDatum, forceSimulation, forceLink, forceManyBody } from 'd3';
+import { firstStitch } from '../../model/patternQueries.ts';
+import { average, sub } from '../geometry/vec.ts';
 
 interface Node extends SimulationNodeDatum {
     id: StitchId
