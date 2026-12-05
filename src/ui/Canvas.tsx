@@ -163,7 +163,7 @@ export function Canvas() {
           onPointerDown={(e) => { pan.current = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false }; }}
         />
         <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
-          // Rysowanie krawędzi łączących oczka
+          {/* Rysowanie krawędzi łączących oczka */}
           {!drawSymbols && pattern.edges.map((e, i) => {
             const a = layout.placements[e.from];
             const b = layout.placements[e.to];
@@ -191,7 +191,7 @@ export function Canvas() {
             );
           })}
 
-          // Rysowanie symboli (jeśli włączone)
+          {/* Rysowanie symboli (jeśli włączone) */} 
           {drawSymbols && (
             <g className="pointer-events-none">
               {shapes.map((sh, i) => {
@@ -211,7 +211,7 @@ export function Canvas() {
             </g>
           )}
 
-          // Linia wyznaczająca tworzoną krawędź
+          {/* Linia wyznaczająca tworzoną krawędź */}
           {pendingPos && mouse && (
             <line
               x1={pendingPos.x} y1={pendingPos.y} x2={mouse.x} y2={mouse.y}
@@ -220,7 +220,7 @@ export function Canvas() {
             />
           )}
 
-          // Rysowanie węzłów/niewidocznych nakładek wyłapujących kliknięcia
+          {/* Rysowanie węzłów/niewidocznych nakładek wyłapujących kliknięcia */}
           {Object.values(pattern.stitches).map((s) => {
             const pl = layout.placements[s.id];
             if (!pl) return null;

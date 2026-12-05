@@ -40,7 +40,7 @@ export const CATALOG: Record<StitchType, StitchInfo> = {
   dc: { label: 'Słupek', short: 'dc', canInsert: true },
   tr: { label: 'Słupek podwójny', short: 'tr', canInsert: true },
   mr: { label: 'Magiczne kółko', short: 'mr', canInsert: false },
-  hole: { label: 'Otwór', short: 'h', canInsert: true },
+  hole: { label: 'Otwór', short: 'h', canInsert: false },
 };
 
 export const PALETTE_TYPES: StitchType[] = ['ch', 'sc', 'hdc', 'dc', 'tr', 'mr', 'hole'];

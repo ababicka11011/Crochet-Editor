@@ -1,13 +1,23 @@
 import { createStore } from 'jotai';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StitchType } from '../model';
 import { serializeProject } from '../persist/projectFile';
 import {
   addEdgeAtom, addVertexAtom, canRedoAtom, canUndoAtom, dirtyAtom, endMoveAtom, historyAtom,
   layoutAtom, loadProjectAtom, moveNodeAtom, newLayerAtom, newPatternAtom, patternAtom,
   recomputeLayoutAtom, redoAtom, removeLastAtom, selectedTypeAtom, setAutoLayoutAtom, statusAtom,
-  toolAtom, undoAtom,
+  toolAtom, undoAtom, engineIdAtom, createSpaceAtom,
 } from './store';
+import { FakeWorker } from '../utils/fake-worker';
+
+beforeAll(() => { vi.stubGlobal('Worker', FakeWorker); });
+afterAll(() => { vi.unstubAllGlobals(); });
+
+function newStore(): Store {
+  const store = createStore();
+  store.set(engineIdAtom, 'smacof'); // deterministyczny silnik; domyślny "cola" nie daje dokładnych odległości
+  return store;
+}
 
 type Store = ReturnType<typeof createStore>;
 
@@ -29,7 +39,7 @@ const distance = (store: Store, a: string, b: string) => {
 
 describe('stan początkowy', () => {
   it('jest pusty, bez historii i zmian', () => {
-    const store = createStore();
+    const store = newStore();
     expect(ids(store)).toEqual([]);
     expect(store.get(canUndoAtom)).toBe(false);
     expect(store.get(canRedoAtom)).toBe(false);
@@ -39,7 +49,7 @@ describe('stan początkowy', () => {
 
 describe('dodawanie wierzchołków', () => {
   it('tworzy wierzchołek w klikniętym miejscu z krawędzią previous', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     const p = store.get(patternAtom);
@@ -51,7 +61,7 @@ describe('dodawanie wierzchołków', () => {
   });
 
   it('odrzucone dodanie (pierwszy dc) nie zmienia wzoru ani historii i ustawia błąd', () => {
-    const store = createStore();
+    const store = newStore();
     const before = store.get(patternAtom);
     addAt(store, 'dc', 0, 0);
     expect(store.get(patternAtom)).toBe(before);
@@ -60,7 +70,7 @@ describe('dodawanie wierzchołków', () => {
   });
 
   it('otwór ma pozycję, ale nie zmienia bieżącego wierzchołka', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     addAt(store, 'hole', 30, 40);
@@ -70,8 +80,8 @@ describe('dodawanie wierzchołków', () => {
 });
 
 describe('dodawanie krawędzi', () => {
-  it('w trybie „Wierzchołki” akcja jest ignorowana', () => {
-    const store = createStore();
+  it('w trybie "Wierzchołki" akcja jest ignorowana', () => {
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     store.set(addEdgeAtom, { from: 's1', to: 's0' });
@@ -79,7 +89,7 @@ describe('dodawanie krawędzi', () => {
   });
 
   it('insert nie zmienia bieżącego wierzchołka', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     addAt(store, 'sc', 30, -40);
@@ -91,24 +101,33 @@ describe('dodawanie krawędzi', () => {
   });
 
   it('slip stitch przenosi bieżący wierzchołek', () => {
-    const store = createStore();
+    const store = newStore();
     for (const x of [0, 60, 120]) addAt(store, 'ch', x, 0);
     store.set(toolAtom, 'slip-stitch');
     store.set(addEdgeAtom, { from: 's2', to: 's0' });
     expect(store.get(patternAtom).cursor).toBe('s0');
   });
 
-  it('surrounding łączy otwór z oczkiem brzegu', () => {
-    const store = createStore();
+  // it('surrounding łączy otwór z oczkiem brzegu', () => {
+  //   const store = newStore();
+  //   for (const x of [0, 60, 120]) addAt(store, 'ch', x, 0);
+  //   addAt(store, 'hole', 60, 50);
+  //   store.set(toolAtom, 'surrounding');
+  //   store.set(addEdgeAtom, { from: 's3', to: 's0' });
+  //   expect(store.get(patternAtom).edges.some((e) => e.kind === 'surrounding')).toBe(true);
+  // });
+  it('createSpaceAtom tworzy otwór z krawędziami surrounding', () => {
+    const store = newStore();
     for (const x of [0, 60, 120]) addAt(store, 'ch', x, 0);
-    addAt(store, 'hole', 60, 50);
-    store.set(toolAtom, 'surrounding');
-    store.set(addEdgeAtom, { from: 's3', to: 's0' });
-    expect(store.get(patternAtom).edges.some((e) => e.kind === 'surrounding')).toBe(true);
+    store.set(createSpaceAtom, { from: 's0', to: 's2' });
+    const p = store.get(patternAtom);
+    expect(p.stitches['s3']?.type).toBe('hole');
+    expect(p.edges.filter((e) => e.kind === 'surrounding')).toHaveLength(3);
+    expect(p.cursor).toBe('s2');
   });
 
   it('niedozwolona krawędź zostawia wzór bez zmian i ustawia błąd', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     store.set(toolAtom, 'insertion');
@@ -123,7 +142,7 @@ describe('dodawanie krawędzi', () => {
 
 describe('cofnij / ponów', () => {
   it('cofa i ponawia dodanie wierzchołka', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     store.set(undoAtom);
@@ -134,8 +153,8 @@ describe('cofnij / ponów', () => {
     expect(store.get(canRedoAtom)).toBe(false);
   });
 
-  it('nowa akcja po cofnięciu kasuje gałąź „ponów”', () => {
-    const store = createStore();
+  it('nowa akcja po cofnięciu kasuje gałąź "ponów"', () => {
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     store.set(undoAtom);
@@ -144,7 +163,7 @@ describe('cofnij / ponów', () => {
   });
 
   it('cofnięcie na pustej historii nic nie robi', () => {
-    const store = createStore();
+    const store = newStore();
     store.set(undoAtom);
     store.set(redoAtom);
     expect(ids(store)).toEqual([]);
@@ -153,7 +172,7 @@ describe('cofnij / ponów', () => {
 
 describe('przeciąganie wierzchołka', () => {
   it('cały gest to jeden krok historii, a cofnięcie przywraca pozycję', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     const before = pastLen(store);
@@ -169,7 +188,7 @@ describe('przeciąganie wierzchołka', () => {
   });
 
   it('zakończenie bez ruchu nie dodaje kroku historii', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     const before = pastLen(store);
     store.set(endMoveAtom);
@@ -178,8 +197,8 @@ describe('przeciąganie wierzchołka', () => {
 });
 
 describe('usuwanie, warstwy, nowy wzór', () => {
-  it('„Usuń ostatni” usuwa najnowszy wierzchołek, a na pustym wzorze zgłasza błąd', () => {
-    const store = createStore();
+  it('"Usuń ostatni" usuwa najnowszy wierzchołek, a na pustym wzorze zgłasza błąd', () => {
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 60, 0);
     store.set(removeLastAtom);
@@ -191,7 +210,7 @@ describe('usuwanie, warstwy, nowy wzór', () => {
   });
 
   it('nowa warstwa jest przypisywana kolejnym wierzchołkom', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     store.set(newLayerAtom);
     addAt(store, 'ch', 0, 50);
@@ -200,7 +219,7 @@ describe('usuwanie, warstwy, nowy wzór', () => {
   });
 
   it('nowy wzór czyści stan, ale można go cofnąć', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     store.set(newPatternAtom);
     expect(ids(store)).toEqual([]);
@@ -212,7 +231,7 @@ describe('usuwanie, warstwy, nowy wzór', () => {
 
 describe('zapis i wczytanie (integracja z persist)', () => {
   it('odtwarza wzór i ręczne pozycje w nowej sesji', () => {
-    const a = createStore();
+    const a = newStore();
     addAt(a, 'ch', 0, 0);
     addAt(a, 'ch', 60, 10);
     addAt(a, 'sc', 30, -40);
@@ -220,7 +239,7 @@ describe('zapis i wczytanie (integracja z persist)', () => {
     a.set(addEdgeAtom, { from: 's2', to: 's0' });
     const text = serializeProject(a.get(patternAtom), a.get(layoutAtom));
 
-    const b = createStore();
+    const b = newStore();
     b.set(loadProjectAtom, text);
     expect(b.get(patternAtom)).toEqual(a.get(patternAtom));
     expect(b.get(layoutAtom).placements).toEqual(a.get(layoutAtom).placements);
@@ -228,7 +247,7 @@ describe('zapis i wczytanie (integracja z persist)', () => {
   });
 
   it('uszkodzony plik nie zmienia bieżącego wzoru i ustawia błąd', () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     const before = store.get(patternAtom);
     const past = pastLen(store);
@@ -241,7 +260,7 @@ describe('zapis i wczytanie (integracja z persist)', () => {
 
 describe('układ automatyczny', () => {
   it('wyłączony: pozycje zostają tam, gdzie kliknięto', async () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 10, 0);
     await tick();
@@ -249,7 +268,7 @@ describe('układ automatyczny', () => {
   });
 
   it('włączony: po każdej akcji układ dąży do odległości docelowej, bez dodatkowych kroków historii', async () => {
-    const store = createStore();
+    const store = newStore();
     store.set(setAutoLayoutAtom, true);
     addAt(store, 'ch', 0, 0);
     await tick();
@@ -260,7 +279,7 @@ describe('układ automatyczny', () => {
   });
 
   it('włączenie checkboxa przelicza istniejący układ od razu', async () => {
-    const store = createStore();
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 10, 0);
     const past = pastLen(store);
@@ -270,8 +289,8 @@ describe('układ automatyczny', () => {
     expect(pastLen(store)).toBe(past);
   });
 
-  it('ręczne „Rozmieść automatycznie” dodaje jeden krok historii', async () => {
-    const store = createStore();
+  it('ręczne "Rozmieść automatycznie" dodaje jeden krok historii', async () => {
+    const store = newStore();
     addAt(store, 'ch', 0, 0);
     addAt(store, 'ch', 10, 0);
     const past = pastLen(store);

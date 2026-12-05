@@ -100,13 +100,15 @@ export const addVertexAtom = atom(null, (get, set, pos?: { x: number; y: number 
   const type = get(selectedTypeAtom);
   const r = addVertex(h.present.pattern, get(selectedTypeAtom));
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
-  const id = r.value.cursor;
-  if (!id) return;
+  // const id = r.value.cursor;
+  // if (!id) return;
+  const id = `s${h.present.pattern.nextOrder}`;
   let layout: Layout;
   if (pos) {
     layout = finalizeLayout(r.value, withPlacement(h.present.layout, id, pos));
   } else {
-    const res = placeNewStitches(h.present.pattern, h.present.layout, [id]);
+    // const res = placeNewStitches(h.present.pattern, h.present.layout, [id]);
+    const res = placeNewStitches(r.value, h.present.layout, [id]);
     if (!res.ok) return void set(statusAtom, { kind: 'error', text: res.error });
     layout = res.layout;
   }
@@ -146,7 +148,7 @@ export const addEdgeAtom = atom(null, (get, set, a: { from: string; to: string }
   const h = get(historyAtom);
   const r = addEdge(h.present.pattern, tool, a.from, a.to);
   if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
-  set(historyAtom, push(h, { pattern: r.value, layout: h.present.layout }));
+  set(historyAtom, push(h, { pattern: r.value, layout: finalizeLayout(r.value, h.present.layout) }));
   set(dirtyAtom, true);
   set(statusAtom, {
     kind: 'ok',
@@ -184,7 +186,7 @@ const mutate = (fn: (p: Pattern) => Result<Pattern>, message: string) =>
     const h = get(historyAtom);
     const r = fn(h.present.pattern);
     if (!r.ok) return void set(statusAtom, { kind: 'error', text: r.error });
-    set(historyAtom, push(h, { pattern: r.value, layout: h.present.layout }));
+    set(historyAtom, push(h, { pattern: r.value, layout: finalizeLayout(r.value, h.present.layout) }));
     set(dirtyAtom, true);
     set(statusAtom, { kind: 'ok', text: message });
     maybeRelayout(get, set);

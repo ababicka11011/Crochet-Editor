@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { autoLayoutAtom, dirtyAtom, patternAtom } from '../controller/store';
+import { autoLayoutAtom, dirtyAtom, patternAtom, engineIdAtom } from '../controller/store';
 import { App } from './App';
 import { backgroundOf, clickAt, nodesOf, renderWithStore } from './test-helpers';
+import { FakeWorker } from '../utils/fake-worker';
 
 afterEach(() => {
   cleanup();
@@ -93,12 +94,18 @@ describe('App', () => {
     expect(box.checked).toBe(true);
   });
 
-  it('„Rozmieść automatycznie” kończy się komunikatem', async () => {
-    const { container } = renderWithStore(<App />);
-    addAt(container, 0, 0);
-    addAt(container, 10, 0);
-    fireEvent.click(screen.getByRole('button', { name: 'Rozmieść automatycznie' }));
-    expect(await screen.findByText('Układ przeliczony.')).toBeTruthy();
+  it('"Rozmieść automatycznie" kończy się komunikatem', async () => {
+    vi.stubGlobal('Worker', FakeWorker);
+    try {
+      const { container, store } = renderWithStore(<App />);
+      act(() => { store.set(engineIdAtom, 'smacof'); });
+      addAt(container, 0, 0);
+      addAt(container, 10, 0);
+      fireEvent.click(screen.getByRole('button', { name: 'Rozmieść automatycznie' }));
+      expect(await screen.findByText('Układ przeliczony.')).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('„Zapisz” pobiera plik JSON i czyści znacznik zmian', () => {

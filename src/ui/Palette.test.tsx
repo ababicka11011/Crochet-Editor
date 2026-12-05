@@ -12,12 +12,15 @@ const fact = (label: string) => screen.getByText(label).nextElementSibling?.text
 describe('Palette', () => {
   it('pokazuje wszystkie tryby i typy wierzchołków (w tym otwór)', () => {
     renderWithStore(<Palette />);
-    for (const name of ['Wierzchołki', 'Krawędź: insert', 'Krawędź: slip stitch', 'Krawędź: surrounding']) {
+    // nazwa przycisku zawiera teraz też skrót klawiszowy
+    for (const name of [/^Wierzchołki/, /^Krawędź: insert/, /^Krawędź: slip stitch/, /^Otwór/]) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    for (const label of ['Łańcuszek', 'Półsłupek', 'Słupek półpodwójny', 'Słupek', 'Słupek podwójny', 'Magiczne kółko', 'Otwór']) {
+    for (const label of ['Łańcuszek', 'Półsłupek', 'Słupek półpodwójny', 'Słupek', 'Słupek podwójny', 'Magiczne kółko']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
+    // "Otwór" jest i trybem, i typem wierzchołka
+    expect(screen.getAllByText('Otwór')).toHaveLength(2);
   });
 
   it('wybór typu ustawia typ wierzchołka i wraca do trybu „Wierzchołki”', () => {
@@ -30,12 +33,12 @@ describe('Palette', () => {
 
   it('przyciski trybów zmieniają tryb i podpowiedź', () => {
     const { store } = renderWithStore(<Palette />);
-    fireEvent.click(screen.getByRole('button', { name: 'Krawędź: slip stitch' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Krawędź: slip stitch/ }));
     expect(store.get(toolAtom)).toBe('slip-stitch');
     expect(screen.getByText(/Zacznij od bieżącego wierzchołka/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Krawędź: surrounding' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Otwór/ }));
     expect(store.get(toolAtom)).toBe('surrounding');
-    expect(screen.getByText(/od otworu \(hole\)/)).toBeTruthy();
+    expect(screen.getByText(/pierwszy i ostatni łańcuszek/)).toBeTruthy();
   });
 
   it('liczniki odzwierciedlają stan wzoru', () => {

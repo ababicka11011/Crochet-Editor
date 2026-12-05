@@ -30,20 +30,36 @@ class LayoutWorkerClient {
     this.ensureWorker();
   }
 
-  compute(engineId: string, pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
-    const worker = this.ensureWorker();
-    const requestId = this.nextRequestId++;
+  // compute(engineId: string, pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
+  //   const worker = this.ensureWorker();
+  //   const requestId = this.nextRequestId++;
 
+  //   return new Promise((resolve) => {
+  //     this.pending.set(requestId, resolve);
+  //     try {
+  //       const msg: LayoutRequest = { requestId, engineId, pattern, options };
+  //       this.t0 = performance.now();
+  //       worker.postMessage(msg);
+  //     } catch (e) {
+  //       // DataCloneError - w danych jest coś, czego nie da się skopiować do workera
+  //       this.pending.delete(requestId);
+  //       resolve({ ok: false, error: `Nie udało się wysłać danych do workera: ${String(e)}` });
+  //     }
+  //   });
+  // }
+  compute(engineId: string, pattern: Pattern, options?: LayoutOptions): Promise<LayoutResult> {
     return new Promise((resolve) => {
-      this.pending.set(requestId, resolve);
+      let requestId = -1;
       try {
+        const worker = this.ensureWorker();
+        requestId = this.nextRequestId++;
+        this.pending.set(requestId, resolve);
         const msg: LayoutRequest = { requestId, engineId, pattern, options };
         this.t0 = performance.now();
         worker.postMessage(msg);
       } catch (e) {
-        // DataCloneError - w danych jest coś, czego nie da się skopiować do workera
         this.pending.delete(requestId);
-        resolve({ ok: false, error: `Nie udało się wysłać danych do workera: ${String(e)}` });
+        resolve({ ok: false, error: `Nie udało się uruchomić obliczeń w workerze: ${String(e)}` });
       }
     });
   }

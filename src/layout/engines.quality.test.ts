@@ -106,5 +106,5 @@ magiczne kółko + 3 okrążenia z dodawaniem (okrążenia),
 okrążenia z łukami z łańcuszków i wbiciem w otwór (serwetka),
 rząd z łączeniem oczek (zwężanie),
 warstwa mieszana: półsłupki i słupki podwójne w jednym okrążeniu,
-większy wzór ~300–500 oczek (do testu czasu i lokalności).
+większy wzór ~300-500 oczek (do testu czasu i lokalności).
 */

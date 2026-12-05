@@ -87,6 +87,10 @@ describe('addEdge: insertion', () => {
     expect(addEdge(buildPattern('ch', 'ch', 'hole'), 'insertion', 's2', 's0').ok).toBe(false);
   });
 
+  it('magiczne kółko (mr) można dodać tylko na początku wzoru', () => {
+    expect(addVertex(buildPattern('ch'), 'mr').ok).toBe(false);
+  });
+
   it('odrzuca cel utworzony później, duplikat, pętlę i nieistniejący wierzchołek', () => {
     const p = buildPattern('ch', 'ch', 'sc');
     expect(addEdge(p, 'insertion', 's2', 's2').ok).toBe(false);
@@ -166,11 +170,18 @@ describe('removeLastStitch', () => {
     expect(p.cursor).toBe('s1');
   });
 
-  it('po slip stitchu bieżący wierzchołek (nie najnowszy) zostaje', () => {
-    const slipped = must(addEdge(buildPattern('ch', 'ch', 'ch'), 'slip-stitch', 's2', 's0'));
+  // it('po slip stitchu bieżący wierzchołek (nie najnowszy) zostaje', () => {
+  //   const slipped = must(addEdge(buildPattern('ch', 'ch', 'ch'), 'slip-stitch', 's2', 's0'));
+  //   const p = must(removeLastStitch(slipped));
+  //   expect(p.cursor).toBe('s0');
+  //   expect(p.edges).toEqual([{ kind: 'previous', from: 's1', to: 's0' }]);
+  // });
+  it('po slip stitchu „usuń ostatni” najpierw cofa slip stitch', () => {
+    const slipped = must(addEdge(buildPattern('ch','ch','ch'), 'slip-stitch', 's2', 's0'));
     const p = must(removeLastStitch(slipped));
-    expect(p.cursor).toBe('s0');
-    expect(p.edges).toEqual([{ kind: 'previous', from: 's1', to: 's0' }]);
+    expect(p.cursor).toBe('s2');
+    expect(Object.keys(p.stitches)).toHaveLength(3);
+    expect(p.edges.some((e) => e.kind === 'slip-stitch')).toBe(false);
   });
 
   it('usunięcie otworu nie rusza bieżącego wierzchołka i czyści surrounding', () => {

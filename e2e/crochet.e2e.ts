@@ -16,6 +16,8 @@ const footer = (page: Page) => page.locator('footer');
 const addAt = (page: Page, x: number, y: number) => canvas(page).click({ position: { x, y } });
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const pickType = (page: Page, label: string) => page.getByText(label, { exact: true }).click();
+const pickTool = (page: Page, label: string) =>
+  page.locator('aside').getByRole('button', { name: new RegExp(`^${label}`) }).click();
 
 async function centre(l: Locator) {
   const b = await l.boundingBox();
@@ -62,7 +64,7 @@ test('dodawanie wierzchołków tworzy krawędzie previous', async ({ page }) => 
   await expect(footer(page)).toHaveText('Dodano wierzchołek i krawędź previous.');
 });
 
-test('pierwszy wierzchołek typu „słupek” jest odrzucony z komunikatem', async ({ page }) => {
+test('pierwszy wierzchołek typu "słupek" jest odrzucony z komunikatem', async ({ page }) => {
   await pickType(page, 'Słupek');
   await addAt(page, 200, 200);
   await expect(nodes(page)).toHaveCount(0);
@@ -74,7 +76,7 @@ test('insert: przeciągnięcie od oczka do punktu wbicia', async ({ page }) => {
   await addAt(page, 300, 150);
   await pickType(page, 'Półsłupek');
   await addAt(page, 225, 300);
-  await press(page, 'Krawędź: insert');
+  await pickTool(page, 'Krawędź: insert');
   await dragBetween(page, nodes(page).nth(2), nodes(page).nth(0));
   await expect(edges(page, 'insertion')).toHaveCount(1);
   await expect(footer(page)).toHaveText('Dodano krawędź insert.');
@@ -83,7 +85,7 @@ test('insert: przeciągnięcie od oczka do punktu wbicia', async ({ page }) => {
 test('insert: niedozwolone wbicie łańcuszka daje komunikat', async ({ page }) => {
   await addAt(page, 150, 150);
   await addAt(page, 300, 150);
-  await press(page, 'Krawędź: insert');
+  await pickTool(page, 'Krawędź: insert');
   await dragBetween(page, nodes(page).nth(1), nodes(page).nth(0));
   await expect(edges(page, 'insertion')).toHaveCount(0);
   await expect(footer(page)).toContainText('nie jest wbijane');
@@ -93,25 +95,59 @@ test('slip stitch przenosi bieżący wierzchołek', async ({ page }) => {
   for (const x of [150, 300, 450]) await addAt(page, x, 150);
   const current = page.locator('dt', { hasText: 'Bieżący' }).locator('xpath=following-sibling::dd[1]');
   await expect(current).toHaveText('ch #3');
-  await press(page, 'Krawędź: slip stitch');
+  await pickTool(page, 'Krawędź: slip stitch');
   await dragBetween(page, nodes(page).nth(2), nodes(page).nth(0));
   await expect(edges(page, 'slip-stitch')).toHaveCount(1);
   await expect(current).toHaveText('ch #1');
 });
 
-test('otwór i krawędzie surrounding', async ({ page }) => {
-  for (const x of [150, 300, 450]) await addAt(page, x, 150);
-  await pickType(page, 'Otwór');
-  await addAt(page, 300, 320);
-  await expect(canvas(page).getByText('h', { exact: true })).toBeVisible();
+// outdated przez zmiany z wierzchołkiem hole
+// test('otwór i krawędzie surrounding', async ({ page }) => {
+//   for (const x of [150, 300, 450]) await addAt(page, x, 150);
+//   await pickType(page, 'Otwór');
+//   await addAt(page, 300, 320);
+//   await expect(canvas(page).getByText('h', { exact: true })).toBeVisible();
+//   // otwór nie zmienia bieżącego wierzchołka
+//   const current = page.locator('dt', { hasText: 'Bieżący' }).locator('xpath=following-sibling::dd[1]');
+//   await expect(current).toHaveText('ch #3');
+
+//   await press(page, 'Krawędź: surrounding');
+//   for (const i of [0, 1, 2]) await dragBetween(page, nodes(page).nth(3), nodes(page).nth(i));
+//   await expect(edges(page, 'surrounding')).toHaveCount(3);
+//   await expect(edges(page, 'previous')).toHaveCount(2); // otwór nie ma previous
+// });
+
+test('tryb "Otwór" tworzy otwór pod łukiem łańcuszków z krawędziami surrounding', async ({ page }) => {
+  for (const x of [150, 300, 450, 600]) await addAt(page, x, 150);
+  await pickTool(page, 'Otwór');
+  await dragBetween(page, nodes(page).nth(0), nodes(page).nth(3));
+
+  await expect(nodes(page)).toHaveCount(5);
+  await expect(nodes(page).nth(4).locator('title')).toHaveText(/^hole #5/);
+  await expect(edges(page, 'surrounding')).toHaveCount(4);
+  await expect(edges(page, 'previous')).toHaveCount(3); // otwór nie ma previous
   // otwór nie zmienia bieżącego wierzchołka
   const current = page.locator('dt', { hasText: 'Bieżący' }).locator('xpath=following-sibling::dd[1]');
-  await expect(current).toHaveText('ch #3');
+  await expect(current).toHaveText('ch #4');
+});
 
-  await press(page, 'Krawędź: surrounding');
-  for (const i of [0, 1, 2]) await dragBetween(page, nodes(page).nth(3), nodes(page).nth(i));
-  await expect(edges(page, 'surrounding')).toHaveCount(3);
-  await expect(edges(page, 'previous')).toHaveCount(2); // otwór nie ma previous
+test('tryb "Otwór": podwójne kliknięcie łańcuszka tworzy otwór pod nim', async ({ page }) => {
+  for (const x of [150, 300, 450]) await addAt(page, x, 150);
+  await pickTool(page, 'Otwór');
+  await nodes(page).nth(1).dblclick();
+  await expect(nodes(page)).toHaveCount(4);
+  await expect(nodes(page).nth(3).locator('title')).toHaveText(/^hole #4/);
+  await expect(footer(page)).toContainText('Utworzono otwór');
+});
+
+test('podwójne kliknięcie oczka w trybie "Wierzchołki" dodaje oczko wbite w nie', async ({ page }) => {
+  for (const x of [150, 300, 450]) await addAt(page, x, 150);
+  await pickType(page, 'Półsłupek');
+  await nodes(page).nth(0).dblclick();
+  await expect(nodes(page)).toHaveCount(4);
+  await expect(edges(page, 'insertion')).toHaveCount(1);
+  await expect(edges(page, 'previous')).toHaveCount(3);
+  await expect(footer(page)).toHaveText('Dodano oczko wbite w wskazane oczko.');
 });
 
 test('cofnij i ponów: przyciski i skróty klawiszowe', async ({ page }) => {
@@ -229,7 +265,7 @@ test('automatyczne przeliczanie układu po każdej zmianie', async ({ page }) =>
   await expect.poll(() => distance(a, b)).toBeLessThan(52);
 });
 
-test('ręczne „Rozmieść automatycznie” przelicza układ', async ({ page }) => {
+test('ręczne "Rozmieść automatycznie" przelicza układ', async ({ page }) => {
   await addAt(page, 200, 200);
   await addAt(page, 240, 200);
   await press(page, 'Rozmieść automatycznie');

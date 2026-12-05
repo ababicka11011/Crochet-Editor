@@ -49,7 +49,7 @@ export function withPlacement(layout: Layout, id: StitchId, pos: { x: number; y:
 }
 
 export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: StitchId[]): LayoutResult {
-  const newLayout: Layout = { ...layout };
+  const newLayout: Layout = { ...layout, placements: { ...layout.placements } };
 
   // Add new placements for the new stitches
   for (const id of newIds) {
@@ -57,12 +57,22 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
     const type = pattern.stitches[id]?.type;
     const stitchGeometry = STITCH_GEOMETRY[type];
 
+    // if (type === 'hole') {
+    //   const ring = pattern.stitches[id]?.surroundingNodes ?? [];
+    //   const mid = ring.length % 2 === 1
+    //     ? [ring[(ring.length - 1) / 2]!]
+    //     : [ring[ring.length / 2 - 1]!, ring[ring.length / 2]!];
+    //   const pls = mid.map((m) => newLayout.placements[m]).filter((q): q is StitchPlacement => !!q);
+    //   if (pls.length === 0) return { ok: false, error: `Brak pozycji łańcuszków otworu ${id}` };
+    //   const pos = average(pls);
+    //   newLayout.placements[id] = { x: pos.x, y: pos.y, rotation: pls[0]!.rotation, sw: 1, sh: 1 };
+    //   continue;
+    // }
+    // Zmiana zachowania - wierzchołek hole pojawia się teraz w środku ciężkości ciągu wierzchołków;
+    //                     poprzednio dla 3 wierzchołków wierzchołek hole pojawiał się dokładnie w miejscu środkowego 
     if (type === 'hole') {
       const ring = pattern.stitches[id]?.surroundingNodes ?? [];
-      const mid = ring.length % 2 === 1
-        ? [ring[(ring.length - 1) / 2]!]
-        : [ring[ring.length / 2 - 1]!, ring[ring.length / 2]!];
-      const pls = mid.map((m) => newLayout.placements[m]).filter((q): q is StitchPlacement => !!q);
+      const pls = ring.map((m) => newLayout.placements[m]).filter((q): q is StitchPlacement => !!q);
       if (pls.length === 0) return { ok: false, error: `Brak pozycji łańcuszków otworu ${id}` };
       const pos = average(pls);
       newLayout.placements[id] = { x: pos.x, y: pos.y, rotation: pls[0]!.rotation, sw: 1, sh: 1 };
@@ -146,11 +156,11 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
     }
   };
 
-  return { ok: true, layout: newLayout };
+  return { ok: true, layout: { ...newLayout, bounds: computeBounds(newLayout.placements) } };
 }
 
 export function pruneLayout(pattern: Pattern, layout: Layout): LayoutResult {
-  const newLayout: Layout = { ...layout };
+  const newLayout: Layout = { ...layout, placements: { ...layout.placements } };
 
   // Remove placements for stitches that no longer exist in the pattern
   for (const id in newLayout.placements) {
@@ -173,7 +183,7 @@ export function layoutFromPositions(
     else missing = true;
   }
   const layout = { placements, bounds: computeBounds(placements) };
-  return missing ? forceLayout(p, layout) : layout;
+  return missing ? forceLayout(p, layout) : finalizeLayout(p, layout);
 }
 
 /** Indeksy grafu budowane raz dla całego wzoru. */
