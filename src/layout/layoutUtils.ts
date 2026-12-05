@@ -1,22 +1,27 @@
 import type { Layout, LayoutResult, StitchPlacement } from '../contracts/Layout';
 import type { StitchId, Stitch, Pattern } from '../model';
 import { previousOf, parentsOf, siblingsOf } from '../model/patternQueries';
-import { add, normalize, rotationFromDirection, rotationFromUp, scale, sub, upFromRotation, tangentFromRotation, dot, vecLength, type Vec } from './geometry/vec';
+import { 
+  add, average, normalize, rotationFromDirection, rotationFromUp, scale, sub, upFromRotation, tangentFromRotation, dot, vecLength, type Vec 
+} from './geometry/vec';
 import { type StitchGeometry, STITCH_GEOMETRY } from '../model/stitchCatalog';
 import { EDGE_LEN } from './geometry/edgeGeometry';
 import { forceLayout } from './engines/forceLayout';
 
-function directionFromLastTwo(pattern: Pattern, layout: Layout): Vec | null {
-  const lastId = pattern.cursor;
-  if (!lastId) return null;
-  const beforeLastId = previousOf(pattern, lastId);
-  if (!beforeLastId) return null;
+/** Kierunek od poprzednika `prevId` do niego samego (dwa oczka przed rozmieszczanym). */
+function directionBefore(pattern: Pattern, layout: Layout, prevId: StitchId | null): Vec | null {
+  if (!prevId) return null;
+  const beforeId = previousOf(pattern, prevId);
+  const a = beforeId ? layout.placements[beforeId] : undefined;
+  const b = layout.placements[prevId];
+  return a && b ? normalize(sub(b, a)) : null;
+}
 
-  const last = layout.placements[lastId];
-  const beforeLast = layout.placements[beforeLastId];
-  if (!last || !beforeLast) return null;
-
-  return normalize(sub(last, beforeLast));
+/** Wolne miejsce dla oczka bez poprzednika: na prawo od dotychczasowego układu. */
+function freeSpot(layout: Layout): Vec {
+  const all = Object.values(layout.placements);
+  if (all.length === 0) return { x: 0, y: 0 };
+  return { x: Math.max(...all.map((p) => p.x)) + EDGE_LEN, y: 0 };
 }
 
 export function computeBounds(pl: Readonly<Record<StitchId, StitchPlacement>>): Layout['bounds'] {
@@ -85,17 +90,11 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
 
     switch (type) {
       case 'ch': {
-        let d: Vec | null = directionFromLastTwo(pattern, newLayout);
-        if (!d) {
-          // If we can't determine a direction, just place it next to the last stitch
-          d = { x: 1, y: 0 }; // default direction to the right
-        }
-        const previousNodePlacement = layout.placements[previousOf(pattern, id)!];
-        const prevPos: Vec = {x: previousNodePlacement.x ?? 0, y: previousNodePlacement.y ?? 0};
-
-        const newPos_ch = add(prevPos, scale(d, stitchGeometry.baseWidth * EDGE_LEN));
-        // Place the new chain stitch in the direction of the last two stitches
-        newLayout.placements[id] = { x: newPos_ch.x, y: newPos_ch.y, rotation: rotationFromDirection(d), sh: 1, sw: 1 }; // Default placement for chain stitch
+        const prevId = previousOf(pattern, id);
+        const prev = prevId ? newLayout.placements[prevId] : undefined;   // newLayout, nie layout
+        const d = directionBefore(pattern, newLayout, prevId) ?? { x: 1, y: 0 };
+        const pos = prev ? add(prev, scale(d, stitchGeometry.baseWidth * EDGE_LEN)) : freeSpot(newLayout); // zamiast (0, 0)
+        newLayout.placements[id] = { x: pos.x, y: pos.y, rotation: rotationFromDirection(d), sw: 1, sh: 1 };
         break;
       }
       case 'sc':
@@ -141,7 +140,8 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
             .map(id => newLayout.placements[id])
             .filter((p): p is StitchPlacement => p !== undefined);
                     
-          const direction_sign = Math.sign(directionFromLastTwo(pattern, newLayout)?.x ?? 1);
+          const prevId = previousOf(pattern, id);
+          const direction_sign = Math.sign(directionBefore(pattern, newLayout, prevId)?.x ?? 1);
           if (direction_sign > 0) {
             newPos.x = siblingPlacements.reduce((maxx, p) => { maxx = Math.max(maxx, p.x); return maxx; }, newPos.x) + 0.15 * EDGE_LEN;
           } else {
@@ -151,8 +151,16 @@ export function placeNewStitches(pattern: Pattern, layout: Layout, newIds: Stitc
         newLayout.placements[id] = { x: newPos.x, y: newPos.y, rotation: parentRotation, sh: 1, sw: 1 };
         break;
       }
+      case 'mr':
+        break;
+      // case 'hole': {
+      //   // return { ok: false, error: `No geometry for stitch type: ${type}` };
+      //   const newFreeSpot = freeSpot(newLayout);
+      //   newLayout.placements[id] = { x: newFreeSpot.x, y: newFreeSpot.y, rotation: 0, sw: 1, sh: 1 };
+      //   break;
+      // }
       default:
-        return { ok: false, error: `No geometry for stitch type: ${type}` };
+        return { ok: false, error: `Unknown stitch type: ${type}` };
     }
   };
 
@@ -170,6 +178,15 @@ export function pruneLayout(pattern: Pattern, layout: Layout): LayoutResult {
   }
   return { ok: true, layout: newLayout };
 }
+
+//   // Remove placements for stitches that no longer exist in the pattern
+//   for (const id in newLayout.placements) {
+//     if (!pattern.stitches[id]) {
+//       delete newLayout.placements[id];
+//     }
+//   }
+//   return { ok: true, layout: newLayout };
+// }
 
 export function layoutFromPositions(
   p: Pattern,
@@ -211,10 +228,10 @@ function buildIndex(pattern: Pattern) {
 const mean = (a: number[]) =>
   a.length === 0 ? 0 : a.reduce((sum, e) => sum + e, 0) / a.length;
 
-function average(points: Vec[]): Vec {
-  const sum = points.reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y }), { x: 0, y: 0 });
-  return { x: sum.x / points.length, y: sum.y / points.length };
-}
+// function average(points: Vec[]): Vec {
+//   const sum = points.reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y }), { x: 0, y: 0 });
+//   return { x: sum.x / points.length, y: sum.y / points.length };
+// }
 
 export interface FinalizeContext {
   pattern: Pattern;
@@ -251,10 +268,13 @@ function rotationFromParents(pos: Vec, parents: Vec[]): number | null {
 
 function chainRotation(s: Stitch, ctx: FinalizeContext, rotations: ReadonlyMap<StitchId, number>,): number {
   const pl = ctx.placements[s.id];
+  const chainNeighbour = (id: StitchId | undefined) => {
+    const n = id !== undefined ? ctx.pattern.stitches[id] : undefined;
+    return n?.type === 'ch' && n.layer === s.layer ? ctx.placements[id!] : undefined;
+  };
+  const a = chainNeighbour(ctx.idx.prev.get(s.id)) ?? pl;
+  const b = chainNeighbour(ctx.idx.next.get(s.id)) ?? pl;
   const prevId = ctx.idx.prev.get(s.id);
-  const a = (prevId && ctx.placements[prevId]) || pl;
-  const nextId = ctx.idx.next.get(s.id);
-  const b = (nextId && ctx.placements[nextId]) || pl;
   const d = normalize(sub(b, a));
   const rot = d ? rotationFromDirection(d) : pl.rotation;
 

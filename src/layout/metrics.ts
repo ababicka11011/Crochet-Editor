@@ -87,7 +87,7 @@ export interface OrientationMetrics {
   maxDegree: number,
   /** Liczba ocenionych oczek. */
   measuredStitches: number,
-  /** Oczka z rodzicem, których nie dało się ocenić (brak pozycji, oczko za blisko rodzica). */
+  /** Oczka z rodzicem, których nie dało się ocenić (brak pozycji, oczko za blisko rodzica, żaden rodzic nie ma pozycji). */
   skippedStitches: number,
 }
 
@@ -141,7 +141,7 @@ function symbolBox(type: keyof typeof STITCH_GEOMETRY, pl: StitchPlacement): Box
   const cos = Math.cos(pl.rotation);
   const sin = Math.sin(pl.rotation);
   // pozycja to górna krawędź symbolu, więc środek prostokąta leży pół wysokości
-  // niżej, w kierunku przeciwnym do "góry" symbolu: c = pozycja − n * (h / 2)
+  // niżej, w kierunku przeciwnym do "góry" symbolu: c = pozycja - n * (h / 2)
   const c = sub({ x: pl.x, y: pl.y }, scale(upFromRotation(pl.rotation), h / 2))
   return {
     c: c,
@@ -173,7 +173,7 @@ function edgeLength(edge: Edge, layout: Layout): number | null {
 
 /**
  * Docelowa długość krawędzi wynikająca z geometrii oczek:
- * - insertion: połowa wysokości oczka + połowa wysokości punktu wbicia,
+ * - insertion: wysokość oczka wbijanego,
  * - previous: połowa szerokości obu oczek (sąsiednie oczka stykają się bokami).
  * Zwraca null dla krawędzi, których nie oceniamy (oczka bez geometrii, slip stitch, surrounding).
  */
@@ -183,7 +183,7 @@ function edgeLengthBase(edge: Edge, pattern: Pattern): number | null {
   if (edge.kind === "insertion") {
     if (!from) return null;
     // punkt wbicia bez geometrii (magiczne kółko, otwór) liczony jako punkt o wysokości 0
-    return from.baseHeight / 2 + (to?.baseHeight ?? 0) / 2;
+    return from.baseHeight;
   } else if (edge.kind === "previous") {
     if (!from || !to) return null;
     return from.baseWidth / 2 + to.baseWidth / 2;

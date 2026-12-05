@@ -3,9 +3,9 @@ import type { Locator, Page } from '@playwright/test';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Buffer } from 'node:buffer';
 
 // ---- pomocniki ------------------------------------------------------------
-
 const canvas = (page: Page) => page.locator('main svg');
 const nodes = (page: Page) => canvas(page).locator('g:has(> title)');
 const edges = (page: Page, kind: string) =>
@@ -46,6 +46,23 @@ test.beforeEach(async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
 });
+
+const engineSelect = (page: Page) => page.getByRole('combobox', { name: 'Silnik rozmieszczania' });
+
+/** Zbiera błędy z konsoli, wyjątki strony i nieudane żądania (np. 404 workera). */
+function trackErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('requestfailed', (r) => errors.push(`${r.url()}: ${r.failure()?.errorText}`));
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+  return errors;
+}
+
+/** Łańcuch n wierzchołków klikniętych w odstępie 40 px (krócej niż odległość docelowa). */
+async function chainOf(page: Page, n: number) {
+  for (let i = 0; i < n; i++) await addAt(page, 150 + i * 40, 200);
+}
 
 // ---- testy ----------------------------------------------------------------
 
@@ -272,3 +289,83 @@ test('ręczne "Rozmieść automatycznie" przelicza układ', async ({ page }) => 
   await expect(footer(page)).toHaveText('Układ przeliczony.');
   await expect.poll(() => distance(nodes(page).nth(0), nodes(page).nth(1))).toBeGreaterThan(48);
 });
+
+// Testy dotyczące silników rozmieszczania
+
+test('każdy silnik przelicza układ w Web Workerze bez błędów', async ({ page }) => {
+  const errors = trackErrors(page);
+  await chainOf(page, 5);
+
+  const names = await engineSelect(page).locator('option').allTextContents();
+  expect(names.length).toBeGreaterThanOrEqual(2);
+
+  for (const name of names) {
+    await engineSelect(page).selectOption({ label: name });
+    await press(page, 'Rozmieść automatycznie');
+    await expect(footer(page), `silnik: ${name}`).toHaveText('Układ przeliczony.');
+    const d = await distance(nodes(page).nth(0), nodes(page).nth(1));
+    expect(Math.abs(d - 50), `silnik: ${name}`).toBeLessThan(10);
+  }
+
+  await expect.poll(() => page.workers().some((w) => w.url().includes('layout.worker'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('zmiana silnika przelicza układ, a cofnięcie usuwa ostatnie oczko, nie układ', async ({ page }) => {
+  await chainOf(page, 3);
+  const before = await distance(nodes(page).nth(0), nodes(page).nth(1));
+
+  const other = (await engineSelect(page).locator('option').allTextContents())[1]!;
+  await engineSelect(page).selectOption({ label: other });
+  await expect.poll(() => distance(nodes(page).nth(0), nodes(page).nth(1))).not.toBeCloseTo(before, 0);
+
+  await press(page, 'Cofnij');
+  await expect(nodes(page)).toHaveCount(2);
+});
+
+test('ponowne przeliczenie gotowego układu prawie go nie zmienia', async ({ page }) => {
+  await chainOf(page, 6);
+  for (const name of await engineSelect(page).locator('option').allTextContents()) {
+    await engineSelect(page).selectOption({ label: name });
+    await press(page, 'Rozmieść automatycznie');
+    await expect(footer(page)).toHaveText('Układ przeliczony.');
+    const first = await Promise.all([0, 5].map((i) => centre(nodes(page).nth(i))));
+
+    await press(page, 'Rozmieść automatycznie');
+    await expect(footer(page)).toHaveText('Układ przeliczony.');
+    const second = await Promise.all([0, 5].map((i) => centre(nodes(page).nth(i))));
+
+    for (let k = 0; k < 2; k++) {
+      expect(Math.hypot(first[k]!.x - second[k]!.x, first[k]!.y - second[k]!.y), `silnik: ${name}`)
+        .toBeLessThan(10);
+    }
+  }
+});
+
+test('otwór leży przy środkowym łańcuszku łuku, nie za daleko od pozostałych łańcuszków, po przeliczeniu', async ({ page }) => {
+  await chainOf(page, 5); 
+
+  await pickTool(page, 'Otwór');
+  await dragBetween(page, nodes(page).nth(1), nodes(page).nth(3));
+
+  const hole = nodes(page).nth(5);
+
+  await expect(nodes(page)).toHaveCount(6);
+
+  const EDGE_LEN = 50; // z src/layout/geometry/edgeGeometry.ts
+
+  for (const name of await engineSelect(page).locator('option').allTextContents()) {
+    await engineSelect(page).selectOption({ label: name });
+    await press(page, 'Rozmieść automatycznie');
+    await expect(footer(page)).toHaveText('Układ przeliczony.');
+
+    // otwór przy środkowym łańcuszku
+    expect(await distance(hole, nodes(page).nth(2)), `silnik: ${name}`).toBeLessThan(25);
+    // i nie dalej niż długość łańcuszka + tolerancja od końców łuku
+    expect(await distance(hole, nodes(page).nth(1)), `silnik: ${name}`).toBeLessThan(EDGE_LEN * 1.2);
+    expect(await distance(hole, nodes(page).nth(3)), `silnik: ${name}`).toBeLessThan(EDGE_LEN * 1.2);
+  }
+});
+
+
+// Do dodania - Czas przeliczenia dużego wzoru

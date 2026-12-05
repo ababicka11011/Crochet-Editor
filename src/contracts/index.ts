@@ -1,7 +1,6 @@
 // Typy i interfejsy współdzielone przez moduły (bez logiki).
 // Model wzoru wzorowany na: Seitz i in., "Digital Crochet" (Onward! 2022).
 
-
 // export type StitchId = string;
 // /** Węzły = punkty wbicia. Oczko ścisłe (slip stitch) nie jest węzłem, tylko krawędzią. */
 // export type StitchType = 'ch' | 'sc' | 'hdc' | 'dc' | 'tr' | 'mr' | 'hole';

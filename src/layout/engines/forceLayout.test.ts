@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type {Layout } from '../contracts/Layout'
-import type { Pattern } from '../model';
-import { addEdge } from '../model/pattern';
-import { buildPattern, layoutOf, must } from '../utils/test-utils';
-import { ForceLayoutEngine } from './engines/forceLayout';
-import { computeBounds } from './layoutUtils';
-import { emptyLayout } from './layoutUtils';
-import { forceLayout } from './engines/forceLayout';
-import { layoutFromPositions } from './layoutUtils';
-import { withPlacement } from './layoutUtils';
+import type {Layout } from '../../contracts/Layout'
+import type { Pattern } from '../../model';
+import { addEdge } from '../../model/pattern';
+import { buildPattern, layoutOf, must } from '../../utils/test-utils';
+import { ForceLayoutEngine } from '../engines/forceLayout';
+import { computeBounds } from '../layoutUtils';
+import { emptyLayout } from '../layoutUtils';
+import { forceLayout } from '../engines/forceLayout';
+import { layoutFromPositions } from '../layoutUtils';
+import { withPlacement } from '../layoutUtils';
 
 const dist = (l: Layout, a: string, b: string) => {
   const p = l.placements[a];

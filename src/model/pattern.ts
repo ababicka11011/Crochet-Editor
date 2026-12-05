@@ -75,10 +75,10 @@ export function addEdge(
     if (b.order > a.order) {
       return err('Można wbić tylko w punkt utworzony wcześniej (wzór musi dać się wyszydełkować).');
     }
-    const prev = previousOf(p, from);
-    if (prev === to) {
-      return err('Nie można wbić w poprzednie oczko.');
-    }
+    // const prev = previousOf(p, from);
+    // if (prev === to) {
+    //   return err('Nie można wbić w poprzednie oczko.');
+    // }
     return ok({ ...p, edges: [...p.edges, { kind, from, to, insertion: 'both-loops' }] });
   }
   if (b.type === 'hole') return err('Oczko ścisłe nie może prowadzić do otworu.');
