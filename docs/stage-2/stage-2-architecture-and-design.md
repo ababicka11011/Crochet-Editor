@@ -42,19 +42,19 @@ flowchart TB
 
 ---
 
-## 2. Stos technologiczny
+# 2. Stos technologiczny
 
 Poniższa tabela przedstawia technologie przyjęte w projekcie wraz z rozważanymi alternatywami i uzasadnieniem wyboru. Aplikacja działa w całości w przeglądarce, dlatego narzędzia takie jak Node.js czy Vite są wykorzystywane wyłącznie na etapie tworzenia, testowania i budowania aplikacji.gi
 
-| Moduł / Komponent | Wybrana technologia | Rozważane alternatywy | Uzasadnienie wyboru                                                                                                                            |
-| :-------------------- | :--------------------------------------- | :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Platforma** | **aplikacja webowa** | Aplikacja desktopa: WPF/C#, Avalonia/C#, Electron | dostęp bez instalacji, jedna implementacja dla różnych systemów. |
-| **Framework** | **React** | Vue | Dojrzały ekosystem, model komponentowy, dobra współpraca z niemutowalnym stanem. |
-| **Język** | **TypeScript** | JavaScript | Statyczne typowanie złożonego modelu danych, bezpieczniejsza refaktoryzacja, wspólne kontrakty między modułami. |
-| **Renderowanie schematu** | **SVG**      | Canvas (Konva / react-konva), czysty HTML Canvas | Grafika wektorowa, każdy symbol jako osobny element, naturalny format eksportu; Canvas wymagałby osobnego eksportu do SVG i własnej obsługi zaznaczania. |
-| **Narzędzie budowania** | **Vite** | Webpack | Szybki serwer deweloperski, gotowa obsługa TypeScriptu i Reacta. |
-| **Środowisko uruchomieniowe**  | **Node.js + npm** | npm dostępny razem z Node.js bez dodatkowej instalacji i domyślnie wspierany przez narzędzia projektu oraz GitHub Actions; wersje przypięte w .nvmrc i lockfile’u zapewniają powtarzalność środowiska. |
-| **Repozytorium i CI/CD** | **GitHub, GitHub Actions** | GitLab CI | Code review przez pull requesty, automatyczne testy przy każdej zmianie, wcześniejsze doświadczenie z GitHub Actions. |
+| Moduł / Komponent             | Wybrana technologia        | Rozważane alternatywy                                                                                                                                                                                  | Uzasadnienie wyboru                                                                                                                                      |
+| :---------------------------- | :------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Platforma**                 | **aplikacja webowa**       | Aplikacja desktopa: WPF/C#, Avalonia/C#, Electron                                                                                                                                                      | dostęp bez instalacji, jedna implementacja dla różnych systemów.                                                                                         |
+| **Framework**                 | **React**                  | Vue                                                                                                                                                                                                    | Dojrzały ekosystem, model komponentowy, dobra współpraca z niemutowalnym stanem.                                                                         |
+| **Język**                     | **TypeScript**             | JavaScript                                                                                                                                                                                             | Statyczne typowanie złożonego modelu danych, bezpieczniejsza refaktoryzacja, wspólne kontrakty między modułami.                                          |
+| **Renderowanie schematu**     | **SVG**                    | Canvas (Konva / react-konva), czysty HTML Canvas                                                                                                                                                       | Grafika wektorowa, każdy symbol jako osobny element, naturalny format eksportu; Canvas wymagałby osobnego eksportu do SVG i własnej obsługi zaznaczania. |
+| **Narzędzie budowania**       | **Vite**                   | Webpack                                                                                                                                                                                                | Szybki serwer deweloperski, gotowa obsługa TypeScriptu i Reacta.                                                                                         |
+| **Środowisko uruchomieniowe** | **Node.js + npm**          | npm dostępny razem z Node.js bez dodatkowej instalacji i domyślnie wspierany przez narzędzia projektu oraz GitHub Actions; wersje przypięte w .nvmrc i lockfile’u zapewniają powtarzalność środowiska. |
+| **Repozytorium i CI/CD**      | **GitHub, GitHub Actions** | GitLab CI                                                                                                                                                                                              | Code review przez pull requesty, automatyczne testy przy każdej zmianie, wcześniejsze doświadczenie z GitHub Actions.                                    |
 
 ---
 

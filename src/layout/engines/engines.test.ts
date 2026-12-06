@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Layout, LayoutEngine } from '../contracts/Layout';
-import type { Pattern } from '../model';
-import { addEdge } from '../model/pattern';
-import { buildPattern, layoutOf, must } from '../utils/test-utils';
-import { ForceLayoutEngine, forceLayout } from './engines/forceLayout';
-import { D3LayoutEngine } from './engines/d3Layout';
-import { ColaLayoutEngine } from './engines/colaLayout';
-import { emptyLayout, placeNewStitches } from './layoutUtils';
-import { EDGE_LEN } from './geometry/edgeGeometry';
+import type { Layout, LayoutEngine } from '../../contracts/Layout';
+import type { Pattern } from '../../model';
+import { addEdge } from '../../model/pattern';
+import { buildPattern, layoutOf, must } from '../../utils/test-utils';
+import { ForceLayoutEngine, forceLayout } from './forceLayout';
+import { D3LayoutEngine } from './d3Layout';
+import { ColaLayoutEngine } from './colaLayout';
+import { emptyLayout, placeNewStitches } from '../layoutUtils';
+import { EDGE_LEN } from '../geometry/edgeGeometry';
 
 interface EngineCase {
   name: string;
