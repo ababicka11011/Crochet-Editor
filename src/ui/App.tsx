@@ -13,7 +13,7 @@ import { Button } from './Button';
 import { Canvas } from './Canvas';
 import { Palette } from './Palette';
 import { ExportMenu } from './ExportMenu';
-import type { ExportItem } from './ExportMenu';
+import type { ExportItem } from './exportFormats';
 
 const Sep = () => <span className="mx-1 h-5 w-px bg-neutral-300" />;
 
