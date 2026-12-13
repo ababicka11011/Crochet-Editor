@@ -263,6 +263,7 @@ test('eksport SVG pobiera plik z całym grafem', async ({ page }) => {
   await addAt(page, 300, 150);
   const dir = await mkdtemp(join(tmpdir(), 'crochet-'));
   const file = join(dir, 'graf.svg');
+  await press(page, 'Eksport'); // otwórz menu
   const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Eksportuj SVG')]);
   expect(download.suggestedFilename()).toBe('graf.svg');
   await download.saveAs(file);

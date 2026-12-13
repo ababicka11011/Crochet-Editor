@@ -85,11 +85,15 @@ export function parseProject(text: string): Result<LoadedProject> {
   }
 }
 
-export function download(name: string, content: string, mime: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+export function downloadBlob(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function download(name: string, content: string, mime: string) {
+  downloadBlob(name, new Blob([content], { type: mime }));
 }

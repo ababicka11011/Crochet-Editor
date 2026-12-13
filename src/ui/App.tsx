@@ -7,12 +7,17 @@ import {
 } from '../controller/store';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { exportSvg } from '../persist/exportSvg';
-import { download, serializeProject } from '../persist/projectFile';
+import { download, downloadBlob, serializeProject } from '../persist/projectFile';
+import { svgToImageBlob, svgToPdfBlob } from '../persist/exportImage';
 import { Button } from './Button';
 import { Canvas } from './Canvas';
 import { Palette } from './Palette';
+import { ExportMenu } from './ExportMenu';
+import type { ExportItem } from './exportFormats';
 
 const Sep = () => <span className="mx-1 h-5 w-px bg-neutral-300" />;
+
+const EXPORT_SCALE = 2; // dla PNG i JPG: 2 px na jednostkę modelu
 
 export function App() {
   const pattern = useAtomValue(patternAtom);
@@ -35,6 +40,25 @@ export function App() {
   const setDrawSymbols = useSetAtom(drawSymbolsAtom);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  const setStatus = useSetAtom(statusAtom);
+
+  const exportAs = async (item: ExportItem) => {
+    if (Object.keys(pattern.stitches).length === 0) {
+      setStatus({ kind: 'error', text: 'Wzór jest pusty - nie ma czego eksportować.' });
+      return;
+    }
+    const svg = exportSvg(pattern, layout, drawSymbols ? 'symbols' : 'graph');
+    setStatus({ kind: 'busy', text: `Eksport ${item.label}…` });
+    try {
+      if (item.format === 'svg') download(item.file, svg, 'image/svg+xml');
+      else if (item.format === 'pdf') downloadBlob(item.file, await svgToPdfBlob(svg));
+      else downloadBlob(item.file, await svgToImageBlob(svg, item.format, EXPORT_SCALE));
+      setStatus({ kind: 'ok', text: `Wyeksportowano ${item.label}.` });
+    } catch (e) {
+      setStatus({ kind: 'error', text: `Eksport ${item.label} nie powiódł się: ${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+
   useKeyboardShortcuts();
 
   useEffect(() => {
@@ -54,7 +78,8 @@ export function App() {
         <Button onClick={onNew}>Nowy</Button>
         <Button onClick={() => fileInput.current?.click()}>Otwórz</Button>
         <Button onClick={() => { download('wzor.crochet.json', serializeProject(pattern, layout), 'application/json'); setDirty(false); }}>Zapisz</Button>
-        <Button onClick={() => download('graf.svg', exportSvg(pattern, layout, drawSymbols ? 'symbols' : 'graph'), 'image/svg+xml')}>Eksportuj SVG</Button>
+        {/* <Button onClick={() => download('graf.svg', exportSvg(pattern, layout, drawSymbols ? 'symbols' : 'graph'), 'image/svg+xml')}>Eksportuj SVG</Button> */}
+        <ExportMenu onExport={(item) => void exportAs(item)} />
         <Sep />
         <Button disabled={!canUndo} onClick={() => undo()}>Cofnij</Button>
         <Button disabled={!canRedo} onClick={() => redo()}>Ponów</Button>
