@@ -71,7 +71,7 @@ describe('App', () => {
     expect(fact('Warstwa')).toBe('2');
   });
 
-  it('„Nowy” pyta o potwierdzenie przy niezapisanych zmianach', () => {
+  it('"Nowy" pyta o potwierdzenie przy niezapisanych zmianach', () => {
     const confirm = vi.spyOn(window, 'confirm');
     const { container } = renderWithStore(<App />);
     addAt(container, 0, 0);
@@ -108,7 +108,7 @@ describe('App', () => {
     }
   });
 
-  it('„Zapisz” pobiera plik JSON i czyści znacznik zmian', () => {
+  it('"Zapisz" pobiera plik JSON i czyści znacznik zmian', () => {
     let saved: Blob | undefined;
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true, writable: true,
@@ -126,5 +126,13 @@ describe('App', () => {
     expect(saved?.type).toBe('application/json');
     expect(store.get(dirtyAtom)).toBe(false);
     expect(Object.keys(store.get(patternAtom).stitches)).toHaveLength(1);
+  });
+
+  it('eksport pustego wzoru pokazuje komunikat zamiast pobierać plik', () => {
+    renderWithStore(<App />);
+    expect(screen.queryByRole('button', { name: 'Eksportuj PNG' })).toBeNull();
+    press('Eksport');
+    press('Eksportuj PNG');
+    expect(screen.getByText('Wzór jest pusty - nie ma czego eksportować.')).toBeTruthy();
   });
 });
