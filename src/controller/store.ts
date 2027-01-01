@@ -9,6 +9,7 @@ import { addEdge, addVertex, createSpace, emptyPattern, removeLastStitch, startN
 import { parseProject } from '../persist/projectFile';
 import { WorkerLayoutEngine } from '../layout/engines/workerLayoutEngine';
 import { stitchesBetween } from '../model/patternQueries.ts';
+import { applyGeometry, sanitizeGeometry, type GeometryOverrides } from '../model/stitchCatalog';
 
 export type Tool = 'vertex' | 'insertion' | 'slip-stitch' | 'surrounding';
 
@@ -101,6 +102,46 @@ function maybeRelayout(get: Getter, set: Setter) {
 
 export const setAutoLayoutAtom = atom(null, (get, set, on: boolean) => {
   set(autoLayoutAtom, on);
+  maybeRelayout(get, set);
+});
+
+const GEOMETRY_KEY = 'crochet-editor:stitch-geometry';
+
+function loadGeometry(): GeometryOverrides {
+  try {
+    return sanitizeGeometry(JSON.parse(localStorage.getItem(GEOMETRY_KEY) ?? '{}'));
+  } catch {
+    return {}; // brak localStorage albo uszkodzone dane
+  }
+}
+
+function saveGeometry(g: GeometryOverrides) {
+  try {
+    localStorage.setItem(GEOMETRY_KEY, JSON.stringify(g));
+  } catch {
+    /* tryb prywatny albo brak miejsca: ustawienia po prostu nie przetrwają sesji */
+  }
+}
+
+const initialGeometry = loadGeometry();
+applyGeometry(initialGeometry); // geometria z poprzedniej sesji obowiązuje od startu
+
+export const geometryAtom = atom<GeometryOverrides>(initialGeometry);
+
+export const setGeometryAtom = atom(null, (get, set, overrides: GeometryOverrides) => {
+  const clean = sanitizeGeometry(overrides);
+  applyGeometry(clean);
+  saveGeometry(clean);
+  set(geometryAtom, clean);
+  // skale i obroty symboli zależą od geometrii; przeliczamy je dla bieżącego wzoru bez nowego kroku historii
+  const h = get(historyAtom);
+  set(historyAtom, { ...h, present: { ...h.present, layout: finalizeLayout(h.present.pattern, h.present.layout) } });
+  set(statusAtom, {
+    kind: 'ok',
+    text: get(autoLayoutAtom)
+      ? 'Zmieniono geometrię oczek.'
+      : 'Zmieniono geometrię oczek. Użyj „Rozmieść automatycznie”, aby dopasować układ.',
+  });
   maybeRelayout(get, set);
 });
 
