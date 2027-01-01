@@ -80,7 +80,7 @@ describe('WorkerLayoutEngine', () => {
     void new WorkerLayoutEngine('cola', 'WebCoLa').computeLayout(pattern, { previous });
 
     expect(lastWorker().posted).toEqual([
-      { requestId: 0, engineId: 'cola', pattern, options: { previous } },
+      { requestId: 0, engineId: 'cola', pattern, options: { previous }, geometry: {} },
     ]);
   });
 

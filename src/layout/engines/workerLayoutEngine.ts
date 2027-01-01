@@ -1,11 +1,14 @@
 import type { Pattern } from '../../model';
 import type { LayoutEngine, LayoutOptions, LayoutResult } from '../../contracts/Layout';
+import { type GeometryOverrides, getGeometryOverrides } from '../../model/stitchCatalog';
 
 export interface LayoutRequest {
   requestId: number;
   engineId: string;
   pattern: Pattern;
   options?: LayoutOptions;
+  /** Zmiany geometrii oczek zrobione przez użytkownika (worker ma własną kopię modułów). */
+  geometry?: GeometryOverrides;
 }
 
 export interface LayoutResponse {
@@ -45,7 +48,7 @@ class LayoutWorkerClient {
     return new Promise((resolve) => {
       this.pending.set(requestId, resolve);
       try {
-        const msg: LayoutRequest = { requestId, engineId, pattern, options };
+        const msg: LayoutRequest = { requestId, engineId, pattern, options, geometry: getGeometryOverrides() };
         this.t0 = performance.now();
         worker.postMessage(msg);
       } catch (e) {

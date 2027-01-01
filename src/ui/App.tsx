@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
   autoLayoutAtom, canRedoAtom, canUndoAtom, dirtyAtom, layoutAtom, loadProjectAtom, newLayerAtom,
@@ -11,6 +11,7 @@ import { download, serializeProject } from '../persist/projectFile';
 import { Button } from './Button';
 import { Canvas } from './Canvas';
 import { Palette } from './Palette';
+import { GeometryDialog } from './GeometryDialog';
 
 const Sep = () => <span className="mx-1 h-5 w-px bg-neutral-300" />;
 
@@ -34,6 +35,8 @@ export function App() {
   const setDirty = useSetAtom(dirtyAtom);
   const setDrawSymbols = useSetAtom(drawSymbolsAtom);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const [geometryOpen, setGeometryOpen] = useState(false);
 
   useKeyboardShortcuts();
 
@@ -61,6 +64,7 @@ export function App() {
         <Button onClick={() => removeLast()}>Usuń ostatni</Button>
         <Button onClick={() => newLayer()}>Nowa warstwa</Button>
         <Sep />
+        <Button onClick={() => setGeometryOpen(true)}>Geometria oczek…</Button>
         <Button onClick={() => recompute()}>Rozmieść automatycznie</Button>
         <label className="flex cursor-pointer items-center gap-1.5 text-[13px]">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
@@ -79,6 +83,7 @@ export function App() {
           }}
         />
       </header>
+      {geometryOpen && <GeometryDialog onClose={() => setGeometryOpen(false)} />}
       <Palette />
       <main className="relative overflow-hidden bg-white">
         <Canvas />
